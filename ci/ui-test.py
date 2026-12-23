@@ -74,7 +74,7 @@ print(sh('install', '-g', 'Old.apk', timeout=400).decode())
 sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
 sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
 wait('Version', 240, exact=False); shot('00a-update-offer')
-tap('Update'); time.sleep(4); shot('00b-update-download')
+tap('Update'); wait('Cancel', 15); shot('00b-update-download')
 end = time.time() + 400
 while time.time() < end:
     texts = [n[0] for n in nodes()]

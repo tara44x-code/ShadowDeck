@@ -35,7 +35,7 @@
     <string name="deck_hud_fps">الفريمات</string>
     <string name="deck_hud_full">الفريمات والمعالجات والذاكرة</string>
     <string name="deck_controls">أزرار اللمس</string>
-    <string name="deck_controls_hint">Virtual Gamepad يناسب أغلب الألعاب بعد 2007. للأقدم اختر تخطيط لوحة مفاتيح.</string>
+    <string name="deck_controls_hint">تخطيط Virtual Gamepad يناسب أغلب الألعاب بعد 2007. للأقدم اختر تخطيط لوحة مفاتيح.</string>
     <string name="deck_edit_controls">حرّك الأزرار وغيّر حجمها لهذه اللعبة</string>
     <string name="deck_pick_layout_first">اختر تخطيطًا أولًا.</string>
     <string name="deck_pad">عند توصيل يد تحكم</string>

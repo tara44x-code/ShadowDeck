@@ -58,6 +58,8 @@ def scroll_to(text, exact=True):
 
 def no_crash(where):
     log = sh('logcat', '-d', '-b', 'crash').decode('utf8', 'ignore')
+    # Box64 is an ARM Linux program: the emulator's translator refuses it. ci/wine-smoke.sh covers it on real ARM64.
+    log = '\n'.join(l for l in log.splitlines() if 'ndk_translation_program_runner' not in l)
     if PKG in log:
         print(log[-6000:]); shot('CRASH'); raise SystemExit('Crash: ' + where)
 

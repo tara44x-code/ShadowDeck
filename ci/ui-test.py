@@ -1,0 +1,146 @@
+"""Drives the real APK on an emulator: install, add a game, fetch a cover, open every screen, launch."""
+import os, re, subprocess, sys, time
+
+PKG = 'com.shadowdk'
+os.makedirs('shots', exist_ok=True)
+
+def sh(*args, check=True, timeout=180):
+    r = subprocess.run(['adb', *args], capture_output=True, timeout=timeout)
+    if check and r.returncode: raise SystemExit(f'adb {args}: {r.stderr.decode()}')
+    return r.stdout
+
+def shot(name):
+    time.sleep(1.2)
+    open(f'shots/{name}.png', 'wb').write(sh('exec-out', 'screencap', '-p'))
+
+def nodes():
+    for _ in range(6):
+        sh('shell', 'uiautomator', 'dump', '/sdcard/ui.xml', check=False)
+        x = sh('shell', 'cat', '/sdcard/ui.xml', check=False).decode('utf8', 'ignore')
+        if '<node' in x: break
+        time.sleep(1)
+    out = []
+    for m in re.finditer(r'<node [^>]*?>', x):
+        g = lambda k: re.search(k + r'="([^"]*)"', m[0])[1]
+        b = list(map(int, re.findall(r'\d+', g('bounds'))))
+        out.append((g('text'), g('content-desc'), b))
+    return out
+
+def find(text, exact=True):
+    for t, d, b in nodes():
+        if (t == text or d == text) if exact else (text in t or text in d): return b
+
+def wait(text, seconds=30, exact=True):
+    end = time.time() + seconds
+    while time.time() < end:
+        b = find(text, exact)
+        if b: return b
+        time.sleep(1.5)
+    shot('FAILED')
+    print([n[0] or n[1] for n in nodes() if n[0] or n[1]])
+    raise SystemExit(f'"{text}" did not appear')
+
+def tap(text, seconds=30, exact=True):
+    b = wait(text, seconds, exact)
+    sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+    time.sleep(1)
+
+def scroll_to(text, exact=True):
+    for _ in range(12):
+        b = find(text, exact)
+        if b and b[3] - b[1] > 20: return b
+        sh('shell', 'input', 'swipe', '800', '700', '800', '350', '400')
+        time.sleep(.6)
+    shot('FAILED'); raise SystemExit(f'"{text}" not found by scrolling')
+
+def no_crash(where):
+    log = sh('logcat', '-d', '-b', 'crash').decode('utf8', 'ignore')
+    if PKG in log:
+        print(log[-6000:]); shot('CRASH'); raise SystemExit('Crash: ' + where)
+
+sh('root', check=False); time.sleep(3); sh('wait-for-device')
+sh('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
+print(sh('shell', 'getprop', 'ro.product.cpu.abilist').decode())
+sh('shell', 'mkdir', '-p', '/sdcard/Download/Darksiders II Deathinitive Edition')
+sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/Darksiders2.exe')
+print(sh('install', '-g', 'ShadowDeck.apk', timeout=400).decode())
+sh('logcat', '-c')
+sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
+time.sleep(5); shot('01-first-run'); no_crash('start')
+for _ in range(80):
+    if sh('shell', f'ls /data/data/{PKG}/files/rootfs/.winlator/.rfs_version', check=False).strip(): break
+    time.sleep(3)
+else: shot('FAILED'); raise SystemExit('System files were not installed')
+time.sleep(2); shot('02-empty-library')
+left = sh('shell', f'grep -rlF /data/data/com.winlator /data/data/{PKG}/files/rootfs | head', check=False).decode().strip()
+print('old paths:', left or 'none')
+if left: raise SystemExit('Old paths left in rootfs')
+
+tap('Add game')
+wait('Darksiders II Deathinitive Edition'); shot('03-picker')
+tap('Darksiders II Deathinitive Edition'); tap('Darksiders2.exe')
+wait('OK'); shot('04-name')
+b = [n for n in nodes() if n[0] == 'Darksiders II Deathinitive Edition' or 'Notepad' in n[0] or 'Wine' in n[0]]
+print('suggested name:', b)
+tap('OK')
+wait('Games: 1', 120); no_crash('add game'); shot('05-library')
+for _ in range(20):
+    c = sh('shell', f'ls -la /data/data/{PKG}/files/covers', check=False).decode()
+    if '.jpg' in c: break
+    time.sleep(2)
+print(c); shot('06-cover-auto')
+print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode())
+print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container', check=False).decode())
+
+tap('Settings'); wait('Performance mode'); shot('07-settings-top')
+tap('Maximum'); shot('08-mode-max')
+scroll_to('Touch controls'); shot('09-settings-controls')
+scroll_to('Search online'); shot('10-settings-cover')
+tap('Search online')
+wait('Tap the right game:', 40); time.sleep(3); shot('11-cover-search')
+b = nodes(); print([n[0] for n in b if 'Darksiders' in n[0]])
+hit = [n for n in b if n[0].startswith('Darksiders')]
+x = hit[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x[3]) // 2))
+wait('Games: 1', 40); time.sleep(3); shot('12-cover-chosen'); no_crash('cover')
+if '.jpg' not in sh('shell', f'ls /data/data/{PKG}/files/covers').decode(): raise SystemExit('Cover was not saved')
+
+tap('Settings'); wait('Performance mode'); scroll_to('Move and resize buttons for this game')
+tap('Move and resize buttons for this game'); time.sleep(4); shot('13-controls-editor'); no_crash('controls editor')
+sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
+tap('Settings'); wait('Performance mode'); scroll_to('Advanced settings'); tap('Advanced settings'); time.sleep(3)
+shot('14-advanced'); no_crash('advanced'); tap('OK'); wait('Games: 1')
+print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode())
+
+def menu(item):
+    sh('shell', 'input', 'tap', '40', '80' ); time.sleep(1.5)
+    if not find(item): sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5)
+    tap(item)
+sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('15-menu')
+tap('Game runtimes'); wait('NVIDIA PhysX'); shot('16-runtimes'); no_crash('runtimes')
+for i, item in enumerate(['Input Controls', 'Containers', 'Settings']):
+    menu(item); time.sleep(2); shot(f'{17 + i}-{item.lower().replace(" ", "-")}'); no_crash(item)
+sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
+
+# Restart: the cover and settings must survive.
+sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
+wait('Games: 1'); time.sleep(2); shot('20-after-restart')
+
+sh('shell', 'setprop', 'persist.sys.locale', 'ar-IQ'); sh('shell', 'stop'); time.sleep(2); sh('shell', 'start')
+for _ in range(60):
+    if sh('shell', 'getprop', 'sys.boot_completed', check=False).strip() == b'1' and b'mCurrentFocus' in sh('shell', 'dumpsys', 'window', check=False): break
+    time.sleep(2)
+time.sleep(25)
+sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
+wait('إضافة لعبة', 90); time.sleep(2); shot('21-arabic-library'); no_crash('arabic')
+tap('الإعدادات'); wait('وضع الأداء'); shot('22-arabic-settings')
+scroll_to('صورة الغلاف'); shot('23-arabic-settings-2')
+tap('إغلاق'); time.sleep(1)
+sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('24-arabic-menu')
+tap('حزم الألعاب'); time.sleep(2); shot('25-arabic-runtimes'); no_crash('arabic runtimes')
+sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
+
+# Launch: ARM Linux binaries cannot run under this x86 emulator, so only the Android side is checked here.
+b = find('تشغيل', exact=False)
+sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+time.sleep(12); shot('26-launch'); no_crash('launch')
+print('UI test passed')

@@ -1,0 +1,80 @@
+package com.winlator.deck;
+
+import android.content.Context;
+import android.os.Build;
+
+import com.winlator.container.Shortcut;
+import com.winlator.core.AppUtils;
+import com.winlator.core.Callback;
+import com.winlator.core.EnvVars;
+import com.winlator.core.GPUHelper;
+
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
+import java.io.IOException;
+
+/** Writes one readable log per run to Download/ShadowDeck/Logs. */
+public class SessionLog implements Callback<String> {
+    private static final int MAX_LINES = 40000;
+    private BufferedWriter writer;
+    private int lines = 0;
+
+    public static File fileFor(Shortcut shortcut) {
+        return new File(GameStore.userDir("Logs"), shortcut.name+".log.txt");
+    }
+
+    public SessionLog(Context context, Shortcut shortcut) {
+        File file = fileFor(shortcut);
+        file.getParentFile().mkdirs();
+        try {
+            writer = new BufferedWriter(new FileWriter(file));
+            line("ShadowDeck "+AppUtils.getVersionCode(context));
+            line("Device: "+Build.MANUFACTURER+" "+Build.MODEL+", Android "+Build.VERSION.RELEASE);
+            line("Adreno: "+GPUHelper.getAdrenoModelId(context));
+            line("Game: "+shortcut.name+" | "+shortcut.path);
+            for (String key : new String[]{"screenSize", "dxwrapper", "dxwrapperConfig", "graphicsDriver", "graphicsDriverConfig", "box64Preset", "wincomponents", "envVars", "execArgs", "controlsProfile"}) {
+                line(key+": "+shortcut.getExtra(key, "(default)"));
+            }
+            line("Default driver: "+shortcut.container.getGraphicsDriver());
+            line("----");
+            writer.flush();
+        }
+        catch (IOException e) {
+            writer = null;
+        }
+    }
+
+    public void applyEnvVars(EnvVars envVars) {
+        envVars.put("WINEDEBUG", "fixme-all,err+all,+loaddll");
+        envVars.put("DXVK_LOG_LEVEL", "info");
+        envVars.put("DXVK_LOG_PATH", "none");
+    }
+
+    private void line(String text) throws IOException {
+        writer.write(text);
+        writer.newLine();
+    }
+
+    @Override
+    public synchronized void call(String text) {
+        if (writer == null || lines > MAX_LINES) return;
+        try {
+            line(lines++ == MAX_LINES ? "(log truncated)" : text);
+            // The app process is killed on exit, so nothing may stay in the buffer for long.
+            if (lines % 20 == 0 || text.contains("err:")) writer.flush();
+        }
+        catch (IOException e) {
+            writer = null;
+        }
+    }
+
+    public synchronized void close() {
+        if (writer == null) return;
+        try {
+            writer.close();
+        }
+        catch (IOException e) {}
+        writer = null;
+    }
+}

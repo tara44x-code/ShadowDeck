@@ -82,6 +82,7 @@ jobs:
         with: { name: ShadowDeck-apk }
       - run: |
           sha256sum ShadowDeck.apk | tee ShadowDeck.apk.sha256
-          gh release create "$GITHUB_REF_NAME" ShadowDeck.apk ShadowDeck.apk.sha256 --prerelease --title "ShadowDeck ${GITHUB_REF_NAME#v}" --notes-file ci/release-notes.md
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --prerelease --title "ShadowDeck ${GITHUB_REF_NAME#v}" --notes-file ci/release-notes.md
+          gh release upload "$GITHUB_REF_NAME" ShadowDeck.apk ShadowDeck.apk.sha256 --clobber
         env:
           GH_TOKEN: ${{ github.token }}

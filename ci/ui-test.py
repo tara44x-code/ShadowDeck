@@ -70,7 +70,22 @@ print(sh('shell', 'getprop', 'ro.product.cpu.abilist').decode())
 sh('shell', 'mkdir', '-p', "'/sdcard/Download/Darksiders II Deathinitive Edition'")
 sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/Darksiders2.exe')
 sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/trainer.exe')
-print(sh('install', '-g', 'ShadowDeck.apk', timeout=400).decode())
+print(sh('install', '-g', 'Old.apk', timeout=400).decode())
+sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
+sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
+wait('Version', 240, exact=False); shot('00a-update-offer')
+tap('Update'); time.sleep(4); shot('00b-update-download')
+end = time.time() + 400
+while time.time() < end:
+    texts = [n[0] for n in nodes()]
+    if any('install an update' in t or 'want to install' in t for t in texts): break
+    time.sleep(3)
+else: shot('FAILED'); raise SystemExit('Installer did not open: ' + str(texts))
+print('installer:', [t for t in texts if t]); shot('00c-update-installer'); no_crash('updater')
+sh('shell', 'input', 'keyevent', 'BACK'); sh('shell', 'am', 'force-stop', PKG)
+# Installing the new build over the old one must keep working, like it will for users.
+print(sh('install', '-r', '-g', 'ShadowDeck.apk', timeout=400).decode())
+print(sh('shell', f'dumpsys package {PKG} | grep versionName').decode())
 sh('logcat', '-c')
 sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
 time.sleep(5); shot('01-first-run'); no_crash('start')

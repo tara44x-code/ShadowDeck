@@ -87,8 +87,10 @@ public class DeckDialog extends Dialog {
         LinearLayout row = new LinearLayout(context);
         for (int i = 0; i < buttons.length; i++) {
             LinearLayout.LayoutParams params = DeckUi.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-            if (i > 0) params.leftMargin = DeckUi.dp(context, 8);
-            row.addView(buttons[i], params);
+            // First button sits where reading starts: at the right in Arabic.
+            boolean arabic = DeckUi.isArabic(context);
+            if (arabic ? i < buttons.length - 1 : i > 0) params.leftMargin = DeckUi.dp(context, 8);
+            row.addView(buttons[i], arabic ? 0 : i, params);
         }
         return row;
     }

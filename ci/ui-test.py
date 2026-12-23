@@ -111,8 +111,10 @@ if '.jpg' not in sh('shell', f'ls /data/data/{PKG}/files/covers').decode(): rais
 tap('Settings'); wait('Performance mode'); scroll_to('Move and resize buttons for this game')
 tap('Move and resize buttons for this game'); time.sleep(4); shot('13-controls-editor'); no_crash('controls editor')
 sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
-tap('Settings'); wait('Performance mode'); scroll_to('Advanced settings'); tap('Advanced settings'); time.sleep(3)
+tap('Settings'); wait('Performance mode'); tap('Balanced'); scroll_to('Advanced settings'); tap('Advanced settings'); time.sleep(3)
 shot('14-advanced'); no_crash('advanced'); tap('OK'); wait('Games: 1')
+entry = sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode()
+if 'screenSize=1152x720' not in entry or 'framerate=40' not in entry: raise SystemExit('Advanced dialog lost settings:\n' + entry)
 print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode())
 
 def menu(item):
@@ -147,4 +149,6 @@ sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
 b = find('تشغيل', exact=False)
 sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
 time.sleep(12); shot('26-launch'); no_crash('launch')
+if 'exePath' not in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(): raise SystemExit('Game entry damaged by launch')
+time.sleep(15); shot('27-later'); no_crash('launch, later')
 print('UI test passed')

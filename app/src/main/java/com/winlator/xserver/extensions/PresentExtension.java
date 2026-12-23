@@ -115,6 +115,22 @@ public class PresentExtension extends Extension implements WindowManager.OnWindo
         idleNotifyScheduler.schedule(() -> sendIdleNotify(window, pixmap, serial, idleFence), delayNanos, TimeUnit.NANOSECONDS);
     }
 
+    /** The game cannot start another frame before it gets a buffer back, so handing buffers back at a steady rate caps it. */
+    private void sendIdleNotifyPaced(final Window window, final Pixmap pixmap, final int serial, final int idleFence, int frameLimit) {
+        final long frameTime = 1000000000L / frameLimit;
+        long now = System.nanoTime();
+        long time = nextPacedTime((long)window.getTag("pacedIdleTime", 0L), now, frameTime);
+        window.setTag("pacedIdleTime", time);
+
+        if (idleNotifyScheduler == null) idleNotifyScheduler = Executors.newSingleThreadScheduledExecutor();
+        idleNotifyScheduler.schedule(() -> sendIdleNotify(window, pixmap, serial, idleFence), time - now, TimeUnit.NANOSECONDS);
+    }
+
+    /** A game slower than the limit gets its buffer at once; a faster one waits for its turn. */
+    public static long nextPacedTime(long last, long now, long frameTime) {
+        return Math.max(now, last + frameTime);
+    }
+
     private void sendCompleteNotify(Window window, int serial, CompleteKind kind, CompleteMode mode, long ust, long msc) {
         if (events.size() == 0) return;
         int mask = (1<<PresentCompleteNotify.PRESENT_COMPLETE);
@@ -192,7 +208,11 @@ public class PresentExtension extends Extension implements WindowManager.OnWindo
                     content.copyArea((short)0, (short)0, xOff, yOff, pixmap.drawable.width, pixmap.drawable.height, pixmap.drawable);
                 }
 
-                if (targetMSC > 0) {
+                int frameLimit = xServer.frameLimit;
+                if (frameLimit > 0 && (targetMSC <= 0 || frameLimit < 60)) {
+                    sendIdleNotifyPaced(window, pixmap, serial, idleFence, frameLimit);
+                }
+                else if (targetMSC > 0) {
                     sendIdleNotifyScheduled(window, pixmap, serial, idleFence);
                 }
                 else sendIdleNotify(window, pixmap, serial, idleFence);

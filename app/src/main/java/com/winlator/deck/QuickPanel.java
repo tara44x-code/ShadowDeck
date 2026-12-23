@@ -1,0 +1,298 @@
+package com.winlator.deck;
+
+import android.content.Context;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.winlator.R;
+import com.winlator.container.Shortcut;
+import com.winlator.core.AppUtils;
+import com.winlator.core.FileUtils;
+
+import java.io.File;
+import java.util.Locale;
+
+/** In-game overlay: every change applies at once and is remembered for this game. */
+public class QuickPanel {
+    /** What the running game lets the panel do. */
+    public interface Host {
+        void setFrameLimit(int fps);
+        void setSharpness(int level);
+        void setHud(int mode);
+        void openWindows();
+        void startTrainer();
+        void chooseTrainer(Runnable onChosen);
+        void onPanelClosed();
+    }
+
+    private static final int[] FPS = {30, 40, 45, 60, 90, 120, 0};
+    private final Context context;
+    private final FrameLayout root;
+    private final Shortcut shortcut;
+    private final Host host;
+    private final PerfMeter meter;
+    private final GyroController gyro;
+    private final TrainerPad trainerPad;
+    private final int launchLimit;
+    private final TextView handle;
+    private final TextView gyroButton;
+    private View panel;
+    private TextView measureView;
+    private String measureText;
+
+    public QuickPanel(FrameLayout root, Shortcut shortcut, com.winlator.xserver.XServer xServer, PerfMeter meter, GyroController gyro, Host host) {
+        this.context = root.getContext();
+        this.root = root;
+        this.shortcut = shortcut;
+        this.meter = meter;
+        this.gyro = gyro;
+        this.host = host;
+        launchLimit = GameStore.getFpsLimit(shortcut);
+
+        handle = roundButton("⚡", context.getString(R.string.deck_quick_menu), this::toggle);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(DeckUi.dp(context, 44), DeckUi.dp(context, 44), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        params.topMargin = DeckUi.dp(context, 6);
+        root.addView(handle, params);
+
+        gyroButton = roundButton("◎", context.getString(R.string.deck_gyro), null);
+        gyroButton.setOnClickListener((v) -> showGyroState(gyro.toggle()));
+        FrameLayout.LayoutParams gyroParams = new FrameLayout.LayoutParams(DeckUi.dp(context, 44), DeckUi.dp(context, 44), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        gyroParams.topMargin = DeckUi.dp(context, 6);
+        gyroParams.leftMargin = DeckUi.dp(context, 112);
+        root.addView(gyroButton, gyroParams);
+        updateGyroButton(new GyroSettings(shortcut));
+
+        trainerPad = new TrainerPad(context, xServer, () -> setTrainerPad(false));
+        trainerPad.setVisibility(View.GONE);
+        root.addView(trainerPad);
+    }
+
+    private TextView roundButton(String symbol, String description, Runnable action) {
+        TextView view = DeckUi.text(context, symbol, 17, DeckUi.NEON, true);
+        view.setGravity(Gravity.CENTER);
+        view.setContentDescription(description);
+        view.setAlpha(0.55f);
+        view.setBackground(DeckUi.pressable(context, DeckUi.box(context, 0xb3000000, 0x994cff5e, 22, 1.5f), DeckUi.box(context, 0xe6000000, DeckUi.NEON, 22, 2), 22));
+        // Never takes keyboard or gamepad focus away from the game.
+        view.setFocusable(false);
+        if (action != null) view.setOnClickListener((v) -> action.run());
+        return view;
+    }
+
+    private void updateGyroButton(GyroSettings settings) {
+        gyroButton.setVisibility(settings.mode == GyroSettings.TOGGLE ? View.VISIBLE : View.GONE);
+    }
+
+    private void showGyroState(boolean on) {
+        gyroButton.setAlpha(on ? 1f : 0.55f);
+        gyroButton.setTextColor(on ? DeckUi.ON_NEON : DeckUi.NEON);
+        gyroButton.setBackground(DeckUi.box(context, on ? DeckUi.NEON : 0xb3000000, 0x994cff5e, 22, 1.5f));
+    }
+
+    public void setVisible(boolean visible) {
+        if (!visible) close();
+        handle.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) {
+            gyroButton.setVisibility(View.GONE);
+            trainerPad.setVisibility(View.GONE);
+        }
+        else updateGyroButton(new GyroSettings(shortcut));
+    }
+
+    public boolean isOpen() {
+        return panel != null;
+    }
+
+    public void toggle() {
+        if (isOpen()) close();
+        else open();
+    }
+
+    public void close() {
+        if (panel == null) return;
+        root.removeView(panel);
+        panel = null;
+        measureView = null;
+        host.onPanelClosed();
+    }
+
+    private void put(String key, String value) {
+        shortcut.putExtra(key, value);
+        shortcut.saveData();
+    }
+
+    public void open() {
+        if (isOpen()) return;
+        LinearLayout column = DeckUi.column(context);
+        int padding = DeckUi.dp(context, 16);
+        column.setPadding(padding, DeckUi.dp(context, 10), padding, padding);
+
+        LinearLayout header = new LinearLayout(context);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = DeckUi.text(context, shortcut.name, 18, DeckUi.TEXT, true);
+        title.setMaxLines(1);
+        TextView closeButton = roundButton("✕", context.getString(R.string.deck_close), this::close);
+        closeButton.setAlpha(1);
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(DeckUi.dp(context, 44), DeckUi.dp(context, 44));
+        if (DeckUi.isArabic(context)) header.addView(closeButton, closeParams);
+        header.addView(title, DeckUi.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        if (!DeckUi.isArabic(context)) header.addView(closeButton, closeParams);
+        column.addView(header);
+
+        addFrames(column);
+        addTrainer(column);
+
+        GyroSettings gyroSettings = new GyroSettings(shortcut);
+        section(column, R.string.deck_gyro, 0, GyroSection.build(context, gyroSettings, () -> {
+            gyro.apply(gyroSettings);
+            updateGyroButton(gyroSettings);
+        }));
+        if (GyroController.isAvailable(context)) column.addView(DeckUi.button(context, context.getString(R.string.deck_gyro_calibrate), false, () -> {
+            AppUtils.showToast(context, R.string.deck_gyro_calibrating);
+            gyro.apply(gyroSettings);
+            gyro.calibrate((success) -> AppUtils.showToast(context, success ? R.string.deck_gyro_calibrated : R.string.deck_gyro_moved));
+        }), DeckUi.fill(context, 10));
+
+        ScrollView scroll = new ScrollView(context);
+        scroll.addView(column);
+        scroll.setBackground(DeckUi.box(context, 0xf2101713, 0xff1f7a30, 18, 1.5f));
+        scroll.setClickable(true);
+        boolean arabic = DeckUi.isArabic(context);
+        int width = Math.min(DeckUi.dp(context, 400), root.getWidth() * 3 / 5);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(Math.max(width, DeckUi.dp(context, 300)), ViewGroup.LayoutParams.MATCH_PARENT, arabic ? Gravity.RIGHT : Gravity.LEFT);
+        int margin = DeckUi.dp(context, 8);
+        params.setMargins(margin, margin, margin, margin);
+        root.addView(scroll, params);
+        panel = scroll;
+    }
+
+    private void addFrames(LinearLayout column) {
+        int current = GameStore.getFpsLimit(shortcut), selected = -1;
+        String[] labels = new String[FPS.length];
+        for (int i = 0; i < FPS.length; i++) {
+            labels[i] = FPS[i] == 0 ? context.getString(R.string.deck_unlimited) : String.valueOf(FPS[i]);
+            if (FPS[i] == current) selected = i;
+        }
+        ViewGroup chips = (ViewGroup)DeckUi.chips(context, labels, selected, (index) -> applyLimit(FPS[index]));
+        section(column, R.string.deck_fps_limit, 0, chips);
+
+        measureView = DeckUi.text(context, measureText != null ? measureText : context.getString(R.string.deck_measure_hint), 14, DeckUi.TEXT_DIM, false);
+        column.addView(measureView, DeckUi.fill(context, 10));
+        column.addView(DeckUi.button(context, context.getString(R.string.deck_measure), false, () -> {
+            if (meter.isMeasuring()) return;
+            close();
+            AppUtils.showToast(context, R.string.deck_measure_started);
+            meter.measure((left) -> handle.setText(String.valueOf(left)), this::showResult);
+        }), DeckUi.fill(context, 6));
+
+        int sharp = parse(shortcut.getExtra("sharpen", "0"));
+        section(column, R.string.deck_sharpen, 0, DeckUi.chips(context, GyroSection.strings(context, R.string.deck_off, R.string.deck_sharpen_light, R.string.deck_sharpen_strong), sharp, (index) -> {
+            put("sharpen", index == 0 ? null : String.valueOf(index));
+            host.setSharpness(index);
+        }));
+
+        int hud = parse(shortcut.getExtra("hudMode", String.valueOf(shortcut.container.getHUDMode())));
+        section(column, R.string.deck_hud, 0, DeckUi.chips(context, GyroSection.strings(context, R.string.deck_off, R.string.deck_hud_fps, R.string.deck_hud_full), hud, (index) -> {
+            put("hudMode", String.valueOf(index));
+            host.setHud(index);
+        }));
+    }
+
+    private void applyLimit(int fps) {
+        GameStore.setFpsLimit(shortcut, fps);
+        shortcut.saveData();
+        host.setFrameLimit(fps);
+        // The limit DXVK read at start stays in force underneath, so going above it needs a restart.
+        if (launchLimit > 0 && (fps == 0 || fps > launchLimit)) AppUtils.showToast(context, R.string.deck_fps_after_restart);
+    }
+
+    private void showResult(PerfMeter.Result result) {
+        handle.setText("⚡");
+        File file = meter.saveTo(new File(GameStore.userDir("Logs"), shortcut.name+".fps.csv"));
+        StringBuilder text = new StringBuilder(context.getString(R.string.deck_measure_result, format(result.average), format(result.stable), format(result.minimum)));
+        if (result.suggestedLimit > 0) text.append('\n').append(context.getString(R.string.deck_measure_suggest, result.suggestedLimit));
+        else text.append('\n').append(context.getString(R.string.deck_measure_too_low));
+        if (result.gpuLoad >= 90) text.append('\n').append(context.getString(R.string.deck_measure_gpu, result.gpuLoad));
+        else if (result.gpuLoad >= 0) text.append('\n').append(context.getString(R.string.deck_measure_cpu, result.gpuLoad));
+        text.append('\n').append(context.getString(R.string.deck_measure_temperature, format(result.temperature)));
+        if (file != null) text.append('\n').append(context.getString(R.string.deck_measure_saved, file.getName()));
+        measureText = text.toString();
+
+        open();
+        measureView.setText(measureText);
+        measureView.setTextColor(DeckUi.TEXT);
+        if (result.suggestedLimit > 0 && result.suggestedLimit != GameStore.getFpsLimit(shortcut)) {
+            ViewGroup column = (ViewGroup)measureView.getParent();
+            TextView apply = DeckUi.button(context, context.getString(R.string.deck_measure_apply, result.suggestedLimit), true, null);
+            apply.setOnClickListener((v) -> {
+                applyLimit(result.suggestedLimit);
+                close();
+                open();
+            });
+            column.addView(apply, column.indexOfChild(measureView) + 1, DeckUi.fill(context, 8));
+        }
+    }
+
+    private static String format(float value) {
+        return String.format(Locale.ENGLISH, "%.0f", value);
+    }
+
+    private static int parse(String value) {
+        try {
+            return Math.max(0, Math.min(2, Integer.parseInt(value)));
+        }
+        catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private void addTrainer(LinearLayout column) {
+        LinearLayout content = DeckUi.column(context);
+        String path = shortcut.getExtra("trainerPath");
+        if (!path.isEmpty()) {
+            TextView name = DeckUi.text(context, FileUtils.getName(path), 14, DeckUi.TEXT, false);
+            content.addView(name, DeckUi.fill(context, 0));
+            content.addView(DeckUi.button(context, context.getString(R.string.deck_trainer_start), true, () -> {
+                close();
+                host.startTrainer();
+            }), DeckUi.fill(context, 8));
+        }
+        content.addView(DeckUi.button(context, context.getString(path.isEmpty() ? R.string.deck_trainer_choose : R.string.deck_trainer_change), false, () -> host.chooseTrainer(() -> {
+            close();
+            open();
+        })), DeckUi.fill(context, 8));
+
+        LinearLayout row = new LinearLayout(context);
+        TextView keys = DeckUi.button(context, context.getString(R.string.deck_trainer_keys), false, () -> {
+            setTrainerPad(trainerPad.getVisibility() != View.VISIBLE);
+            close();
+        });
+        TextView windows = DeckUi.button(context, context.getString(R.string.active_windows), false, () -> {
+            close();
+            host.openWindows();
+        });
+        for (TextView button : new TextView[]{keys, windows}) button.setPadding(DeckUi.dp(context, 6), 0, DeckUi.dp(context, 6), 0);
+        row.addView(keys, DeckUi.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams params = DeckUi.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        params.leftMargin = DeckUi.dp(context, 8);
+        row.addView(windows, params);
+        content.addView(row, DeckUi.fill(context, 8));
+        section(column, R.string.deck_trainer, R.string.deck_trainer_hint, content);
+    }
+
+    public void setTrainerPad(boolean visible) {
+        trainerPad.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (visible) trainerPad.setTranslationY(Math.max(trainerPad.getTranslationY(), DeckUi.dp(context, 56)));
+    }
+
+    private void section(LinearLayout column, int titleResId, int hintResId, View content) {
+        column.addView(DeckUi.text(context, context.getString(titleResId), 15, DeckUi.NEON, true), DeckUi.fill(context, 18));
+        if (hintResId != 0) column.addView(DeckUi.text(context, context.getString(hintResId), 13, DeckUi.TEXT_DIM, false), DeckUi.fill(context, 2));
+        column.addView(content, DeckUi.fill(context, 8));
+    }
+}

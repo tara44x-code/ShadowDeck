@@ -91,8 +91,39 @@ public abstract class DeckUi {
         view.setBackground(pressable(context, normal, focused, 12));
         view.setFocusable(true);
         view.setClickable(true);
-        view.setOnClickListener((v) -> action.run());
+        if (action != null) view.setOnClickListener((v) -> action.run());
         return view;
+    }
+
+    /** Label, minus, value, plus. */
+    public static View stepper(Context context, String label, int value, int min, int max, Callback<Integer> onChange) {
+        LinearLayout row = new LinearLayout(context);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        final int[] current = {value};
+        TextView name = text(context, label, 14, TEXT, false);
+        TextView number = text(context, String.valueOf(value), 16, NEON, true);
+        number.setGravity(Gravity.CENTER);
+        TextView[] buttons = new TextView[2];
+        for (int i = 0; i < 2; i++) {
+            final int step = i == 0 ? -1 : 1;
+            buttons[i] = button(context, i == 0 ? "−" : "+", false, () -> {
+                int next = Math.max(min, Math.min(max, current[0] + step));
+                if (next == current[0]) return;
+                current[0] = next;
+                number.setText(String.valueOf(next));
+                onChange.call(next);
+            });
+            buttons[i].setPadding(0, 0, 0, 0);
+            buttons[i].setContentDescription(label+(i == 0 ? " −" : " +"));
+        }
+        LinearLayout.LayoutParams nameParams = lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        int size = dp(context, 46);
+        if (!isArabic(context)) row.addView(name, nameParams);
+        row.addView(buttons[0], new LinearLayout.LayoutParams(size, size));
+        row.addView(number, new LinearLayout.LayoutParams(size, size));
+        row.addView(buttons[1], new LinearLayout.LayoutParams(size, size));
+        if (isArabic(context)) row.addView(name, nameParams);
+        return row;
     }
 
     public static LinearLayout column(Context context) {

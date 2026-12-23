@@ -41,6 +41,8 @@ public class GamepadHandler {
     private GamepadPlayerConfig[] gamepadPlayerConfigs;
     private short[] gamepadModelIds;
     private final AtomicBoolean sendingState = new AtomicBoolean();
+    private volatile float gyroX = 0;
+    private volatile float gyroY = 0;
 
     public static class GamepadModel {
         public final String name;
@@ -197,14 +199,35 @@ public class GamepadHandler {
         });
     }
 
+    /** Added to the right stick of player one, whether that is the touch pad or a real controller. */
+    public void setGyro(float x, float y) {
+        if (gyroX == x && gyroY == y) return;
+        gyroX = x;
+        gyroY = y;
+        GamepadSlot slot = gamepadSlots[0];
+        if (slot != null) sendGamepadState(slot);
+    }
+
+    public GamepadState getPrimaryState() {
+        GamepadSlot slot = gamepadSlots[0];
+        return slot != null ? slot.getGamepadState() : null;
+    }
+
+    private static short mixStick(float stick, float gyro) {
+        return (short)(Math.max(-1, Math.min(1, stick + gyro)) * Short.MAX_VALUE);
+    }
+
     private void writeStateToBuffer(ByteBuffer buffer, GamepadState state) {
+        boolean primary = state == getPrimaryState();
+        short thumbRX = mixStick(state.thumbRX, primary ? gyroX : 0);
+        short thumbRY = mixStick(state.thumbRY, primary ? gyroY : 0);
         if (dinputMapperType == DINPUT_MAPPER_TYPE_XINPUT) {
             buffer.putShort(state.buttons);
             buffer.put(state.getPovHat());
             buffer.putShort((short)(state.thumbLX * Short.MAX_VALUE));
             buffer.putShort((short)(state.thumbLY * Short.MAX_VALUE));
-            buffer.putShort((short)(state.thumbRX * Short.MAX_VALUE));
-            buffer.putShort((short)(state.thumbRY * Short.MAX_VALUE));
+            buffer.putShort(thumbRX);
+            buffer.putShort(thumbRY);
             buffer.putShort((short)(state.triggerL * Short.MAX_VALUE));
             buffer.putShort((short)(state.triggerR * Short.MAX_VALUE));
         }
@@ -216,8 +239,8 @@ public class GamepadHandler {
             buffer.put(state.getPovHat());
             buffer.putShort((short)(state.thumbLX * Short.MAX_VALUE));
             buffer.putShort((short)(state.thumbLY * Short.MAX_VALUE));
-            buffer.putShort((short)(state.thumbRX * Short.MAX_VALUE));
-            buffer.putShort((short)(state.thumbRY * Short.MAX_VALUE));
+            buffer.putShort(thumbRX);
+            buffer.putShort(thumbRY);
         }
     }
 

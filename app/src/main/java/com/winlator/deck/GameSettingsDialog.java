@@ -13,6 +13,7 @@ import com.winlator.container.Shortcut;
 import com.winlator.contentdialog.ContentDialog;
 import com.winlator.contentdialog.ShortcutSettingsDialog;
 import com.winlator.core.AppUtils;
+import com.winlator.core.FileUtils;
 import com.winlator.core.ImageUtils;
 import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.inputcontrols.InputControlsManager;
@@ -25,18 +26,22 @@ public class GameSettingsDialog extends DeckDialog {
     private static final int[] FPS = {30, 40, 45, 60, 90, 120, 0};
     private final MainActivity activity;
     private final Shortcut shortcut;
+    private final Runnable onPlay;
     private final Runnable onChange;
-    private ViewGroup modeChips, sizeChips, fpsChips;
+    private ViewGroup modeChips, sizeChips, fpsChips, sharpenChips;
 
     public GameSettingsDialog(MainActivity activity, Shortcut shortcut, Runnable onPlay, Runnable onChange) {
         super(activity, shortcut.name);
         this.activity = activity;
         this.shortcut = shortcut;
+        this.onPlay = onPlay;
         this.onChange = onChange;
 
         performance();
         picture();
         controls();
+        gyro();
+        trainer();
         cover();
         troubleshooting();
         manage();
@@ -48,7 +53,7 @@ public class GameSettingsDialog extends DeckDialog {
     }
 
     private void performance() {
-        String[] modes = {context.getString(R.string.deck_mode_battery), context.getString(R.string.deck_mode_balanced), context.getString(R.string.deck_mode_max)};
+        String[] modes = {context.getString(R.string.deck_mode_battery), context.getString(R.string.deck_mode_smooth), context.getString(R.string.deck_mode_balanced), context.getString(R.string.deck_mode_max)};
         modeChips = (ViewGroup)DeckUi.chips(context, modes, GameStore.currentMode(context, shortcut), (index) -> {
             GameStore.applyMode(context, shortcut, GameStore.Mode.values()[index]);
             shortcut.saveData();
@@ -90,6 +95,8 @@ public class GameSettingsDialog extends DeckDialog {
         DeckUi.selectChip(modeChips, GameStore.currentMode(context, shortcut));
         DeckUi.selectChip(sizeChips, sizeIndex());
         DeckUi.selectChip(fpsChips, fpsIndex());
+        String level = shortcut.getExtra("sharpen", "0");
+        if (sharpenChips != null) DeckUi.selectChip(sharpenChips, level.equals("2") ? 2 : level.equals("1") ? 1 : 0);
     }
 
     private void put(String key, String value) {
@@ -100,6 +107,11 @@ public class GameSettingsDialog extends DeckDialog {
     private void picture() {
         String[] shapes = {context.getString(R.string.deck_keep_shape), context.getString(R.string.deck_stretch)};
         section(R.string.deck_fullscreen, R.string.deck_fullscreen_hint, DeckUi.chips(context, shapes, shortcut.getExtra("stretch").equals("1") ? 1 : 0, (index) -> put("stretch", index == 1 ? "1" : null)));
+
+        String[] sharpen = {context.getString(R.string.deck_off), context.getString(R.string.deck_sharpen_light), context.getString(R.string.deck_sharpen_strong)};
+        String level = shortcut.getExtra("sharpen", "0");
+        sharpenChips = (ViewGroup)DeckUi.chips(context, sharpen, level.equals("2") ? 2 : level.equals("1") ? 1 : 0, (index) -> put("sharpen", index == 0 ? null : String.valueOf(index)));
+        section(R.string.deck_sharpen, R.string.deck_sharpen_hint, sharpenChips);
 
         String[] hud = {context.getString(R.string.deck_off), context.getString(R.string.deck_hud_fps), context.getString(R.string.deck_hud_full)};
         int selected;
@@ -129,6 +141,35 @@ public class GameSettingsDialog extends DeckDialog {
 
         String[] pad = {context.getString(R.string.deck_pad_hide), context.getString(R.string.deck_pad_keep)};
         section(R.string.deck_pad, 0, DeckUi.chips(context, pad, shortcut.getExtra("keepTouchControls").equals("1") ? 1 : 0, (index) -> put("keepTouchControls", index == 1 ? "1" : null)));
+    }
+
+    private void gyro() {
+        section(R.string.deck_gyro, R.string.deck_gyro_hint, GyroSection.build(context, new GyroSettings(shortcut), () -> {}));
+    }
+
+    private void trainer() {
+        String path = shortcut.getExtra("trainerPath");
+        android.widget.LinearLayout content = DeckUi.column(context);
+        if (!path.isEmpty()) {
+            content.addView(DeckUi.text(context, FileUtils.getName(path), 15, DeckUi.TEXT, false), DeckUi.fill(context, 0));
+            String[] start = {context.getString(R.string.deck_trainer_manual), context.getString(R.string.deck_trainer_auto)};
+            content.addView(DeckUi.chips(context, start, shortcut.getExtra("trainerAuto").equals("1") ? 1 : 0, (index) -> put("trainerAuto", index == 1 ? "1" : null)), DeckUi.fill(context, 8));
+        }
+        android.view.View choose = DeckUi.button(context, context.getString(path.isEmpty() ? R.string.deck_trainer_choose : R.string.deck_trainer_change), false, () -> {
+            dismiss();
+            TrainerStore.choose(activity, shortcut, () -> {
+                onChange.run();
+                new GameSettingsDialog(activity, shortcut, onPlay, onChange).show();
+            });
+        });
+        if (path.isEmpty()) content.addView(choose, DeckUi.fill(context, 0));
+        else content.addView(buttonRow(choose, DeckUi.button(context, context.getString(R.string.deck_trainer_remove), false, () -> {
+            shortcut.putExtra("trainerAuto", null);
+            put("trainerPath", null);
+            dismiss();
+            new GameSettingsDialog(activity, shortcut, onPlay, onChange).show();
+        })), DeckUi.fill(context, 8));
+        section(R.string.deck_trainer, R.string.deck_trainer_hint, content);
     }
 
     /** The first edit makes a private copy, so moving a button here never changes another game. */

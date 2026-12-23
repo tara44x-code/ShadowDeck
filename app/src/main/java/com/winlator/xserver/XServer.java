@@ -27,6 +27,8 @@ public class XServer {
     public static final String VENDOR_NAME = "Elbrus Technologies, LLC";
     public static final Charset LATIN1_CHARSET = Charset.forName("latin1");
     public final XServerDisplayActivity activity;
+    /** Frames per second, 0 for none. Read for every presented frame, so it can change while a game runs. */
+    public volatile int frameLimit = 0;
     private final Extension[] extensions;
     public final ScreenInfo screenInfo;
     public final PixmapManager pixmapManager;

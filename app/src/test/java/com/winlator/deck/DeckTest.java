@@ -1,9 +1,16 @@
 package com.winlator.deck;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import com.winlator.xserver.extensions.PresentExtension;
 
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class DeckTest {
@@ -11,6 +18,55 @@ public class DeckTest {
     public void resolutionFollowsPanelShape() {
         assertEquals("1152x720", GameStore.screenSize(2400, 1504, 720));
         assertEquals("1280x720", GameStore.screenSize(1920, 1080, 720));
+    }
+
+    @Test
+    public void versions() throws Exception {
+        assertTrue(Updater.compare("1.1.0", "1.0.0-beta1") > 0);
+        assertTrue(Updater.compare("1.1.0", "1.1.0-beta2") > 0);
+        assertTrue(Updater.compare("1.10.0", "1.9.9") > 0);
+        assertEquals(0, Updater.compare("1.1", "1.1.0"));
+        assertTrue(Updater.compare("nonsense", "1.0.0") < 0);
+
+        String asset = "{\"name\":\"ShadowDeck.apk\",\"size\":5,\"digest\":\"sha256:AB\",\"browser_download_url\":\"https://github.com/tara44x-code/ShadowDeck/releases/download/v1.2.0/ShadowDeck.apk\"}";
+        String good = "{\"tag_name\":\"v1.2.0\",\"body\":null,\"assets\":["+asset+"]}";
+        String foreign = "{\"tag_name\":\"v9.0.0\",\"assets\":["+asset.replace("tara44x-code", "someone")+"]}";
+        String noDigest = "{\"tag_name\":\"v8.0.0\",\"assets\":["+asset.replace("sha256:AB", "")+"]}";
+        Updater.Release release = Updater.newest("["+foreign+","+noDigest+","+good+"]", "1.1.0");
+        assertEquals("1.2.0", release.version);
+        assertEquals("ab", release.sha256);
+        assertEquals("", release.notes);
+        assertNull(Updater.newest("["+good+"]", "1.2.0"));
+    }
+
+    @Test
+    public void suggestedLimitHolds() {
+        assertEquals(60, PerfMeter.analyze(Collections.nCopies(60, 59.4f)).suggestedLimit);
+        ArrayList<Float> swinging = new ArrayList<>();
+        for (int i = 0; i < 60; i++) swinging.add(i % 3 == 0 ? 41f : 58f);
+        assertEquals(40, PerfMeter.analyze(swinging).suggestedLimit);
+        assertEquals(0, PerfMeter.analyze(Collections.nCopies(60, 22f)).suggestedLimit);
+    }
+
+    @Test
+    public void limiterPacing() {
+        long frame = 25;
+        long last = 0;
+        // Twice as fast as allowed: buffers come back exactly one frame apart.
+        for (int i = 1; i <= 10; i++) assertEquals(1000 + (i - 1) * frame, last = PresentExtension.nextPacedTime(last, 1000 + (i - 1) * 12, frame));
+        // Slower than the limit: no waiting.
+        assertEquals(5000, PresentExtension.nextPacedTime(last, 5000, frame));
+    }
+
+    @Test
+    public void gyroMapping() {
+        // Device turned a quarter: its own x axis now points along the screen's vertical.
+        assertArrayEquals(new float[]{-2, 1}, GyroController.toScreen(1, 2, 1), 0);
+        assertArrayEquals(new float[]{2, -1}, GyroController.toScreen(1, 2, 3), 0);
+        assertEquals(0, GyroController.toStick(0, 10), 0);
+        assertTrue(GyroController.toStick(0.05f, 5) > 0.2f);
+        assertEquals(-1, GyroController.toStick(-50, 5), 0.0001f);
+        assertEquals(0, GyroController.applyDeadZone(0.019f, 1), 0);
     }
 
     @Test

@@ -37,7 +37,7 @@ public abstract class GameStore {
     public static final String STORAGE_ROOT = "/storage/emulated/0";
 
     public enum Mode {
-        BATTERY(540, 30), BALANCED(720, 40), MAX(900, 60);
+        BATTERY(540, 30), SMOOTH(540, 60), BALANCED(720, 40), MAX(900, 60);
 
         public final int height;
         public final int fps;
@@ -262,6 +262,7 @@ public abstract class GameStore {
 
     public static void applyMode(Context context, Shortcut shortcut, Mode mode) {
         shortcut.putExtra("screenSize", screenSize(context, mode.height));
+        shortcut.putExtra("sharpen", mode.height < 720 ? "1" : null);
         setFpsLimit(shortcut, mode.fps);
     }
 
@@ -277,7 +278,8 @@ public abstract class GameStore {
 
     public static void resetSettings(Context context, Shortcut shortcut) {
         for (String key : new String[]{"execArgs", "graphicsDriver", "graphicsDriverConfig", "dxwrapper", "dxwrapperConfig", "audioDriver",
-                "audioDriverConfig", "wincomponents", "envVars", "box64Preset", "dinputMapperType", "stretch", "recordLog", "keepTouchControls"}) shortcut.putExtra(key, null);
+                "audioDriverConfig", "wincomponents", "envVars", "box64Preset", "dinputMapperType", "stretch", "recordLog", "keepTouchControls",
+                "gyroMode", "gyroTarget", "gyroAimButton", "gyroSensX", "gyroSensY", "gyroSmooth", "gyroDeadZone", "gyroInvertX", "gyroInvertY", "trainerAuto"}) shortcut.putExtra(key, null);
         applyMode(context, shortcut, Mode.BALANCED);
         shortcut.putExtra("controlsProfile", VIRTUAL_GAMEPAD_PROFILE);
         shortcut.putExtra("forceFullscreen", "1");

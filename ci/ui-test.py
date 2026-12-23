@@ -69,6 +69,7 @@ sh('shell', 'wm', 'density', '240')
 print(sh('shell', 'getprop', 'ro.product.cpu.abilist').decode())
 sh('shell', 'mkdir', '-p', "'/sdcard/Download/Darksiders II Deathinitive Edition'")
 sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/Darksiders2.exe')
+sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/trainer.exe')
 print(sh('install', '-g', 'ShadowDeck.apk', timeout=400).decode())
 sh('logcat', '-c')
 sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
@@ -113,9 +114,14 @@ if '.jpg' not in sh('shell', f'ls /data/data/{PKG}/files/covers').decode(): rais
 tap('Settings'); wait('Performance mode'); scroll_to('Move and resize buttons for this game')
 tap('Move and resize buttons for this game'); time.sleep(4); shot('13-controls-editor'); no_crash('controls editor')
 sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
-tap('Settings'); wait('Performance mode'); tap('Balanced'); scroll_to('Advanced settings'); tap('Advanced settings'); time.sleep(3)
+tap('Settings'); wait('Performance mode'); tap('Balanced')
+scroll_to('While aiming'); shot('13b-gyro-trainer'); tap('While aiming'); time.sleep(1); shot('13c-gyro')
+scroll_to('Choose trainer'); tap('Choose trainer'); wait('Choose the trainer\'s .exe file'); tap('Darksiders II Deathinitive Edition'); tap('trainer.exe'); wait('Performance mode'); scroll_to('Start with the game'); shot('13d-trainer')
+scroll_to('Advanced settings'); tap('Advanced settings'); time.sleep(3)
 shot('14-advanced'); no_crash('advanced'); tap('OK'); wait('Games: 1')
 entry = sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode()
+for need in ('gyroMode=1', 'trainerPath=D:\\Darksiders II Deathinitive Edition\\trainer.exe'):
+    if need not in entry: raise SystemExit(need + ' missing:\n' + entry)
 if 'screenSize=1152x720' not in entry or 'framerate=40' not in entry: raise SystemExit('Advanced dialog lost settings:\n' + entry)
 print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode())
 
@@ -133,6 +139,34 @@ sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
 wait('Games: 1'); time.sleep(2); shot('20-after-restart')
 
+def overlay(tag):
+    path = sh('shell', f'ls /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode().strip()
+    q = path.replace(' ', '\\ ')
+    sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --es shortcut_path {q} --ez ui_test true')
+    time.sleep(8); no_crash('overlay'); shot(f'{tag}-overlay')
+
+overlay('30')
+tap('Quick menu'); wait('Trainer'); shot('31-quick-top'); no_crash('quick menu')
+tap('45'); time.sleep(1)
+def panel_to(text):
+    for _ in range(10):
+        b = find(text)
+        if b and b[3] - b[1] > 20: return b
+        sh('shell', 'input', 'swipe', '300', '800', '300', '450', '400'); time.sleep(.6)
+    shot('FAILED'); raise SystemExit(text + ' not in quick menu')
+panel_to('Strong'); tap('Strong'); shot('32-quick-sharpen'); no_crash('sharpen')
+panel_to('Trainer keys'); shot('33-quick-trainer'); tap('Trainer keys'); time.sleep(1); shot('34-trainer-pad'); tap('F1'); tap('N5'); no_crash('trainer pad')
+tap('Quick menu'); time.sleep(1); panel_to('With a button'); tap('With a button'); shot('35-quick-gyro'); panel_to('Calibrate'); tap('Calibrate'); time.sleep(6); shot('36-gyro-calibrated'); no_crash('gyro')
+tap('Close'); time.sleep(1); shot('37-gyro-button')
+entry = sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(); print(entry)
+for need in ('framerate=45', 'sharpen=2', 'gyroMode=3'):
+    if need not in entry: raise SystemExit(need + ' was not saved')
+sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
+sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5)
+tap('Check for updates'); time.sleep(6); shot('38-update'); no_crash('updater')
+print('updater says:', [n[0] for n in nodes() if 'latest' in n[0] or 'ready' in n[0] or 'GitHub' in n[0]])
+sh('shell', 'am', 'force-stop', PKG)
+
 sh('shell', 'setprop', 'persist.sys.locale', 'ar-IQ'); sh('shell', 'stop'); time.sleep(2); sh('shell', 'start')
 for _ in range(60):
     if sh('shell', 'getprop', 'sys.boot_completed', check=False).strip() == b'1' and b'mCurrentFocus' in sh('shell', 'dumpsys', 'window', check=False): break
@@ -141,11 +175,14 @@ time.sleep(25)
 sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
 wait('إضافة لعبة', 90); time.sleep(2); shot('21-arabic-library'); no_crash('arabic')
 tap('الإعدادات'); wait('وضع الأداء'); shot('22-arabic-settings')
-scroll_to('صورة الغلاف'); shot('23-arabic-settings-2')
+scroll_to('الجايروسكوب'); shot('23-arabic-settings-2'); scroll_to('الترينر'); shot('23b-arabic-trainer')
 tap('إغلاق'); time.sleep(1)
 sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('24-arabic-menu')
 tap('حزم الألعاب'); time.sleep(2); shot('25-arabic-runtimes'); no_crash('arabic runtimes')
 sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
+
+sh('shell', 'am', 'force-stop', PKG); time.sleep(1); overlay('26a'); tap('القائمة السريعة'); wait('الترينر'); shot('26b-arabic-quick'); no_crash('arabic quick')
+sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('إضافة لعبة')
 
 # Launch: ARM Linux binaries cannot run under this x86 emulator, so only the Android side is checked here.
 b = find('تشغيل', exact=False)

@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.view.Display;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -32,6 +33,7 @@ import com.winlator.container.AudioDrivers;
 import com.winlator.container.Container;
 import com.winlator.container.ContainerManager;
 import com.winlator.container.DXWrappers;
+import com.winlator.container.Drive;
 import com.winlator.container.GraphicsDrivers;
 import com.winlator.container.Shortcut;
 import com.winlator.contentdialog.ActiveWindowsDialog;
@@ -63,12 +65,19 @@ import com.winlator.core.WineStartMenuCreator;
 import com.winlator.core.WineThemeManager;
 import com.winlator.core.WineUtils;
 import com.winlator.deck.ControllerWatcher;
+import com.winlator.deck.GameStore;
+import com.winlator.deck.GyroController;
+import com.winlator.deck.GyroSettings;
+import com.winlator.deck.PerfMeter;
+import com.winlator.deck.QuickPanel;
 import com.winlator.deck.SessionLog;
+import com.winlator.deck.TrainerStore;
 import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.inputcontrols.ExternalController;
 import com.winlator.inputcontrols.InputControlsManager;
 import com.winlator.math.Mathf;
 import com.winlator.renderer.GLRenderer;
+import com.winlator.renderer.effects.SharpenEffect;
 import com.winlator.services.ForegroundService;
 import com.winlator.widget.FrameRating;
 import com.winlator.widget.InputControlsView;
@@ -102,6 +111,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.concurrent.Executors;
 
 public class XServerDisplayActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
@@ -140,6 +150,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private String screenEffectProfile;
     private SessionLog sessionLog;
     private ControllerWatcher controllerWatcher;
+    private GyroController gyroController;
+    private PerfMeter perfMeter;
+    private QuickPanel quickPanel;
+    private boolean uiTest = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -166,6 +180,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         Menu menu = navigationView.getMenu();
         menu.findItem(R.id.menu_item_logs).setVisible(enableLogs);
         navigationView.setNavigationItemSelectedListener(this);
+        menu.findItem(R.id.menu_item_quick_panel).setVisible(getIntent().hasExtra("shortcut_path"));
 
         rootFS = RootFS.find(this);
 
@@ -239,7 +254,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             this.dxwrapperConfig = DXWrappers.parseConfigs(dxwrapper, dxwrapperConfig);
         }
 
-        preloaderDialog.show(R.string.starting_up);
+        // The CI emulator cannot run Box64: this keeps the screen up so its overlay can be checked. The activity is not exported.
+        uiTest = getIntent().getBooleanExtra("ui_test", false);
+        if (!uiTest) preloaderDialog.show(R.string.starting_up);
 
         inputControlsManager = new InputControlsManager(this);
         xServer = new XServer(this, screenInfo);
@@ -248,7 +265,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         xServer.windowManager.addOnWindowModificationListener(new WindowManager.OnWindowModificationListener() {
             @Override
             public void onUpdateWindowContent(Window window) {
-                if (window.id == frameRatingWindowId) frameRating.update();
+                if (window.id == frameRatingWindowId) {
+                    frameRating.update();
+                    if (perfMeter != null) perfMeter.onFrame();
+                }
             }
 
             @Override
@@ -257,6 +277,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                     updateCursorVisibility();
                     preloaderDialog.closeOnUiThread();
                     flags[0] = true;
+                    // Give the game time to create its process, trainers look for it when they start.
+                    if (shortcut != null && shortcut.getExtra("trainerAuto").equals("1")) xServerView.postDelayed(() -> startTrainer(), 15000);
                 }
 
                 if (flags[1] && window.attributes.isViewable() && window.isDesktopWindow()) {
@@ -329,11 +351,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             xServerView.onResume();
             environment.onResume();
         }
+        if (gyroController != null) gyroController.start();
         ForegroundService.onResumeSession(this);
     }
 
     @Override
     public void onPause() {
+        if (gyroController != null) gyroController.stop();
         ForegroundService.onPauseSession(this);
         super.onPause();
         if (environment != null && !isInPictureInPictureMode()) {
@@ -345,12 +369,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     @Override
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (quickPanel != null) quickPanel.setVisible(!isInPictureInPictureMode);
         ForegroundService.setPipMode(isInPictureInPictureMode);
     }
 
     @Override
     protected void onDestroy() {
         if (controllerWatcher != null) controllerWatcher.stop();
+        if (gyroController != null) gyroController.stop();
+        if (perfMeter != null) perfMeter.stop();
         if (sessionLog != null) sessionLog.close();
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
@@ -360,6 +387,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     @Override
     public void onBackPressed() {
+        if (quickPanel != null && quickPanel.isOpen()) {
+            quickPanel.close();
+            return;
+        }
         if (environment != null) {
             if (!drawerLayout.isDrawerOpen(GravityCompat.START)) {
                 drawerLayout.openDrawer(GravityCompat.START);
@@ -372,6 +403,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
         final GLRenderer renderer = xServerView.getRenderer();
         switch (item.getItemId()) {
+            case R.id.menu_item_quick_panel:
+                drawerLayout.closeDrawers();
+                if (quickPanel != null) quickPanel.open();
+                break;
             case R.id.menu_item_keyboard:
                 AppUtils.showKeyboard(this);
                 drawerLayout.closeDrawers();
@@ -536,7 +571,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         GuestProgramLauncherComponent guestProgramLauncherComponent = new GuestProgramLauncherComponent();
 
         if (container != null) {
-            if (getHUDMode() == FrameRating.Mode.FULL.ordinal()) envVars.put("X11_WND_GPU_INFO", "1");
+            if (shortcut != null || getHUDMode() == FrameRating.Mode.FULL.ordinal()) envVars.put("X11_WND_GPU_INFO", "1");
 
             String desktopName = shortcut != null || getIntent().hasExtra("exec_path") ? "nogui" : "shell";
             String guestExecutable = wineInfo.loaderName()+" explorer /desktop="+desktopName+","+xServer.screenInfo+" "+getWineStartCommand();
@@ -585,7 +620,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         guestProgramLauncherComponent.setEnvVars(envVars);
-        guestProgramLauncherComponent.setTerminationCallback((status) -> exit());
+        guestProgramLauncherComponent.setTerminationCallback((status) -> {
+            if (!uiTest) exit();
+        });
         environment.addComponent(guestProgramLauncherComponent);
 
         if (isGenerateWineprefix()) {
@@ -645,7 +682,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         inputControlsView.setVisibility(View.GONE);
         rootView.addView(inputControlsView);
 
-        if (container != null && getHUDMode() != FrameRating.Mode.DISABLED.ordinal()) {
+        // Always present for library games: it also tells the meter which window is the game.
+        if (container != null && (shortcut != null || getHUDMode() != FrameRating.Mode.DISABLED.ordinal())) {
             frameRating = new FrameRating(this);
             frameRating.setMode(FrameRating.Mode.values()[getHUDMode()]);
             frameRating.setVisibility(View.GONE);
@@ -669,8 +707,103 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         }
 
+        if (shortcut != null) setupQuickPanel(rootView, renderer);
+
         if (MainActivity.DEBUG_MODE) rootView.addView(AppUtils.createDebugMsgTextView(this));
         AppUtils.observeSoftKeyboardVisibility(drawerLayout, renderer::setScreenOffsetYRelativeToCursor);
+    }
+
+    private void setupQuickPanel(FrameLayout rootView, GLRenderer renderer) {
+        final int launchLimit = GameStore.getFpsLimit(shortcut);
+        perfMeter = new PerfMeter(this);
+        gyroController = new GyroController(this, xServer, winHandler, new GyroSettings(shortcut));
+        quickPanel = new QuickPanel(rootView, shortcut, xServer, perfMeter, gyroController, new QuickPanel.Host() {
+            @Override
+            public void setFrameLimit(int fps) {
+                // DXVK already holds the limit it started with, and paces better than we can from outside.
+                xServer.frameLimit = fps == launchLimit ? 0 : fps;
+                applyRefreshRate(fps);
+            }
+
+            @Override
+            public void setSharpness(int level) {
+                SharpenEffect effect = renderer.effectComposer.getEffect(SharpenEffect.class);
+                if (level == 0) {
+                    if (effect != null) renderer.effectComposer.removeEffect(effect);
+                }
+                else if (effect != null) {
+                    effect.setAmount(level == 1 ? 0.35f : 0.9f);
+                    xServerView.requestRender();
+                }
+                else renderer.effectComposer.addEffect(new SharpenEffect(screenInfo, level == 1 ? 0.35f : 0.9f));
+            }
+
+            @Override
+            public void setHud(int mode) {
+                if (frameRating == null) return;
+                frameRating.setMode(FrameRating.Mode.values()[mode]);
+                frameRating.setVisibility(mode == 0 || frameRatingWindowId == -1 ? View.GONE : View.VISIBLE);
+            }
+
+            @Override
+            public void openWindows() {
+                (new ActiveWindowsDialog(XServerDisplayActivity.this)).show();
+            }
+
+            @Override
+            public void startTrainer() {
+                XServerDisplayActivity.this.startTrainer();
+            }
+
+            @Override
+            public void chooseTrainer(Runnable onChosen) {
+                TrainerStore.choose(XServerDisplayActivity.this, shortcut, onChosen);
+            }
+
+            @Override
+            public void onPanelClosed() {
+                View inputView = inputControlsView.getVisibility() == View.VISIBLE ? inputControlsView : touchpadView;
+                inputView.requestFocus();
+            }
+        });
+
+        applyRefreshRate(launchLimit);
+        String sharpen = shortcut.getExtra("sharpen", "0");
+        if (sharpen.equals("1") || sharpen.equals("2")) renderer.effectComposer.addEffect(new SharpenEffect(screenInfo, sharpen.equals("1") ? 0.35f : 0.9f));
+    }
+
+    /** 40 frames on a 60 Hz panel stutter; a multiple of the limit shows every frame equally long. */
+    private void applyRefreshRate(int fps) {
+        Display display = getWindowManager().getDefaultDisplay();
+        Display.Mode current = display.getMode();
+        Display.Mode best = null;
+        for (Display.Mode mode : display.getSupportedModes()) {
+            if (mode.getPhysicalWidth() != current.getPhysicalWidth() || mode.getPhysicalHeight() != current.getPhysicalHeight()) continue;
+            int rate = Math.round(mode.getRefreshRate());
+            if (rate > 144 || (fps > 0 && rate % fps != 0)) continue;
+            if (best == null || mode.getRefreshRate() > best.getRefreshRate()) best = mode;
+        }
+        android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
+        params.preferredDisplayModeId = best != null ? best.getModeId() : 0;
+        getWindow().setAttributes(params);
+    }
+
+    private void startTrainer() {
+        File file = TrainerStore.file(shortcut);
+        if (file == null) return;
+        if (!file.isFile()) {
+            AppUtils.showToast(this, R.string.deck_trainer_missing);
+            return;
+        }
+        // A trainer picked from a new SD card brings a drive letter Wine has not seen yet.
+        String path = shortcut.getExtra("trainerPath");
+        String letter = path.substring(0, 1);
+        File link = new File(container.getRootDir(), ".wine/dosdevices/"+letter.toLowerCase(Locale.ENGLISH)+":");
+        if (!FileUtils.isSymlink(link)) {
+            for (Drive drive : container.drivesIterator()) if (drive.letter.equals(letter)) FileUtils.symlink(drive.path, link.getPath());
+        }
+        winHandler.exec(path, null);
+        AppUtils.showToast(this, R.string.deck_trainer_started);
     }
 
     private void showInputControlsDialog() {
@@ -1150,7 +1283,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
 
             if (frameRatingWindow != null) {
-                if (frameRating.getMode() == FrameRating.Mode.FULL) {
+                if (shortcut != null || frameRating.getMode() == FrameRating.Mode.FULL) {
                     Property gpuInfo = frameRatingWindow.getProperty(Atom._NET_WM_GPU_INFO);
                     frameRating.setGPUInfo(gpuInfo != null ? new String(gpuInfo.data.array()) : "N/A");
                 }

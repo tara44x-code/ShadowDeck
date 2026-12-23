@@ -32,6 +32,7 @@ import com.winlator.core.LocaleHelper;
 import com.winlator.core.PreloaderDialog;
 import com.winlator.deck.LibraryFragment;
 import com.winlator.deck.RuntimesFragment;
+import com.winlator.deck.Updater;
 import com.winlator.xenvironment.RootFSInstaller;
 
 public class MainActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
@@ -81,6 +82,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
             navigationView.setCheckedItem(menuItemId);
             if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);
+
+            if (savedInstanceState == null) Updater.checkDaily(this);
 
             int containerId = intent.getIntExtra("container_id", 0);
             String startPath = intent.getStringExtra("start_path");
@@ -213,6 +216,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 break;
             case R.id.menu_item_settings:
                 showFragment(new SettingsFragment());
+                break;
+            case R.id.menu_item_update:
+                Updater.check(this, true);
                 break;
             case R.id.menu_item_about:
                 (new AboutDialog(this)).show();

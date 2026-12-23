@@ -14,6 +14,7 @@ import com.winlator.R;
 import com.winlator.box64.Box64Utils;
 import com.winlator.core.CPUStatus;
 import com.winlator.core.StringUtils;
+import com.winlator.deck.PerfMeter;
 
 import java.util.Locale;
 
@@ -31,6 +32,7 @@ public class FrameRating extends FrameLayout implements Runnable {
     private ActivityManager.MemoryInfo memoryInfo;
     private String cpuInfo = null;
     private byte tick = 0;
+    private volatile String gpuName;
 
     public FrameRating(Context context) {
         this(context, null);
@@ -95,6 +97,7 @@ public class FrameRating extends FrameLayout implements Runnable {
     }
 
     public void setGPUInfo(String gpuInfo) {
+        gpuName = gpuInfo;
         post(() -> ((TextView)gpuPanel.getChildAt(1)).setText(gpuInfo));
     }
 
@@ -119,6 +122,10 @@ public class FrameRating extends FrameLayout implements Runnable {
 
     @Override
     public void run() {
+        if (mode == Mode.DISABLED) {
+            setVisibility(View.GONE);
+            return;
+        }
         if (getVisibility() == GONE) setVisibility(View.VISIBLE);
         ((TextView)fpsPanel.getChildAt(1)).setText(String.format(Locale.ENGLISH, "%.1f", lastFPS));
 
@@ -136,7 +143,10 @@ public class FrameRating extends FrameLayout implements Runnable {
             short[] clockSpeeds = CPUStatus.getCurrentClockSpeeds();
             int maxClockSpeed = 0;
             for (short clockSpeed : clockSpeeds) maxClockSpeed = Math.max(maxClockSpeed, clockSpeed);
-            ((TextView)cpuPanel.getChildAt(1)).setText(CPUStatus.formatClockSpeed(maxClockSpeed)+" | "+cpuInfo);
+            ((TextView)cpuPanel.getChildAt(1)).setText(CPUStatus.formatClockSpeed(maxClockSpeed)+" | "+Math.round(PerfMeter.batteryTemperature(getContext()))+"°C | "+cpuInfo);
+
+            int gpuLoad = PerfMeter.readGpuLoad();
+            if (gpuLoad >= 0 && gpuName != null) ((TextView)gpuPanel.getChildAt(1)).setText(gpuName+" | "+gpuLoad+"%");
         }
     }
 }

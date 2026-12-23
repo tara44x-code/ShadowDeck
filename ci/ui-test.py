@@ -63,6 +63,7 @@ def no_crash(where):
 
 sh('root', check=False); time.sleep(3); sh('wait-for-device')
 sh('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
+sh('shell', 'wm', 'density', '240')
 print(sh('shell', 'getprop', 'ro.product.cpu.abilist').decode())
 sh('shell', 'mkdir', '-p', "'/sdcard/Download/Darksiders II Deathinitive Edition'")
 sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/Darksiders2.exe')

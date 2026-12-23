@@ -12,7 +12,9 @@ done
 if grep -rlF '/data/data/com.winlator' "$ROOT"; then echo "Old paths left behind"; exit 1; fi
 
 mkdir -p "$ROOT/home/xuser-1" "$ROOT/tmp/shm"
-zstd -dc "$ASSETS/container_pattern.tzst" | java -cp /tmp/reloc RelocateStdin | tar x -C "$ROOT/home/xuser-1"
+# Its one relocated entry is a symlink, and rewriting that inside a tar header would break the checksum.
+zstd -dc "$ASSETS/container_pattern.tzst" | tar x -C "$ROOT/home/xuser-1"
+ln -sfn "$ROOT" "$ROOT/home/xuser-1/.wine/dosdevices/z:"
 ln -sfn xuser-1 "$ROOT/home/xuser"
 PREFIX="$ROOT/home/xuser/.wine"
 python3 - "$ROOT" "$PREFIX" "$ASSETS/common_dlls.json" <<'PY'

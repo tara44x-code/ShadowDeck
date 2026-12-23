@@ -40,6 +40,10 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
     lint {
         checkReleaseBuilds false
         abortOnError false

@@ -38,6 +38,7 @@ Java_com_winlator_core_GPUHelper_vkGetDeviceExtensions(JNIEnv *env, jclass obj) 
     VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
     result = vkEnumeratePhysicalDevices(instance, &deviceCount, &physicalDevice);
     if (result != VK_SUCCESS && result != VK_INCOMPLETE) goto done;
+    if (deviceCount == 0 || physicalDevice == VK_NULL_HANDLE) goto done;
 
     uint32_t propertyCount = 0;
     result = vkEnumerateDeviceExtensionProperties(physicalDevice, NULL, &propertyCount, NULL);
@@ -94,6 +95,7 @@ Java_com_winlator_core_GPUHelper_vkGetApiVersion() {
     VkPhysicalDevice physicalDevice = VK_NULL_HANDLE;
     result = vkEnumeratePhysicalDevices(instance, &deviceCount, &physicalDevice);
     if (result != VK_SUCCESS && result != VK_INCOMPLETE) goto done;
+    if (deviceCount == 0 || physicalDevice == VK_NULL_HANDLE) goto done;
 
     VkPhysicalDeviceProperties properties = {0};
     vkGetPhysicalDeviceProperties(physicalDevice, &properties);

@@ -41,6 +41,8 @@ jobs:
 
   emulator:
     needs: build
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -67,3 +69,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screenshots, path: shots }
+      - name: Publish screenshots to the ci-screenshots branch
+        if: always()
+        run: |
+          [ -d shots ] || exit 0
+          sudo apt-get install -y -qq webp >/dev/null 2>&1 || true
+          mkdir /tmp/pub && for f in shots/*.png; do cwebp -quiet -q 80 "$f" -o "/tmp/pub/$(basename "${f%.png}").webp" || cp "$f" /tmp/pub/; done
+          cd /tmp/pub && git init -q -b ci-screenshots
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-screenshots

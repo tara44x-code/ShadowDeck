@@ -11,6 +11,9 @@ def sh(*args, check=True, timeout=180):
 
 def shot(name):
     time.sleep(1.2)
+    if name == 'FAILED':
+        print(sh('logcat', '-d', '-b', 'crash', check=False).decode('utf8', 'ignore')[-7000:])
+        print(sh('logcat', '-d', '-t', '150', check=False).decode('utf8', 'ignore')[-7000:])
     open(f'shots/{name}.png', 'wb').write(sh('exec-out', 'screencap', '-p'))
 
 def nodes():

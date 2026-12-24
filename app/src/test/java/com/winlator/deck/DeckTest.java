@@ -71,8 +71,8 @@ public class DeckTest {
             assertEquals(job.width * job.height, pixels.length);
             assertEquals("corner is clear", 0, pixels[0] >>> 24);
             int solid = 0;
-            for (int pixel : pixels) if (pixel >>> 24 > 200) solid++;
-            assertTrue("skin "+skin+" shape "+shape+" has "+solid, solid > 1500);
+            for (int pixel : pixels) if (pixel >>> 24 > 120) solid++;
+            assertTrue("skin "+skin+" shape "+shape+" has "+solid, solid > 3000);
         }
     }
 

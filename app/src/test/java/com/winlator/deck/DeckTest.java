@@ -77,6 +77,37 @@ public class DeckTest {
     }
 
     @Test
+    public void trainerAnswers() {
+        assertEquals(null, TrainerStore.lastKey(Arrays.asList("watching 1 region(s)", "trainer started")));
+        String patched = "refreshed 2 page(s), 2 ok, first 0000000000402000, 4 threads, written by the game, key Num1 706 ms ago";
+        assertEquals("Num1+", String.join("", TrainerStore.lastKey(Arrays.asList("trainer started", patched))));
+        assertEquals("Num2-", String.join("", TrainerStore.lastKey(Arrays.asList(patched, "key Num2: the game's code did not change"))));
+        assertEquals("F3!", String.join("", TrainerStore.lastKey(Arrays.asList("refreshed 1 page(s), 0 ok, first 0, 4 threads, the game did not write, key F3 700 ms ago"))));
+    }
+
+    @Test
+    public void movingButtons() {
+        for (int skin = SkinPainter.FIRE; skin <= SkinPainter.SHADOW; skin++) {
+            SkinPainter job = new SkinPainter(skin, SkinPainter.CIRCLE, 96, 96, false, 1);
+            int[] first = job.paintFrame(0, 24), next = job.paintFrame(1, 24), again = job.paintFrame(24, 24);
+            assertEquals(SkinPainter.frameSize(job.width) * SkinPainter.frameSize(job.height), first.length);
+            int moved = 0, jump = 0;
+            for (int i = 0; i < first.length; i++) {
+                if (first[i] != next[i]) moved++;
+                if (Math.abs((first[i] >>> 24) - (again[i] >>> 24)) > 8) jump++;
+            }
+            assertTrue("skin "+skin+" moves", moved > 200);
+            assertTrue("skin "+skin+" loops without a jump, "+jump, jump < 12);
+        }
+    }
+
+    @Test
+    public void tombRaiderIsRecognised() {
+        assertTrue(GameFixes.isTombRaider("D:\\Games\\Tomb Raider\\TombRaider.exe"));
+        assertTrue(!GameFixes.isTombRaider("D:\\Games\\Darksiders2.exe"));
+    }
+
+    @Test
     public void limiterPacing() {
         long frame = 25;
         long last = 0;

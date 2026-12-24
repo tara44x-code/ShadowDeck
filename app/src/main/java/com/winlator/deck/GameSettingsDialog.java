@@ -233,7 +233,12 @@ public class GameSettingsDialog extends DeckDialog {
     private void troubleshooting() {
         String[] presets = {context.getString(R.string.deck_box64_fast), context.getString(R.string.deck_box64_middle), context.getString(R.string.deck_box64_stable)};
         String[] ids = {Box64Preset.PERFORMANCE, Box64Preset.INTERMEDIATE, Box64Preset.STABILITY};
-        String current = shortcut.getExtra("box64Preset", shortcut.container.getBox64Preset());
+        if (GameFixes.isTombRaider(shortcut.path)) {
+            String[] versions = {context.getString(R.string.deck_dx9), "DirectX 11"};
+            section(R.string.deck_tomb_raider, R.string.deck_tomb_raider_hint, DeckUi.chips(context, versions, GameFixes.usesDirectX9(shortcut) ? 0 : 1, (index) -> put("tombRaiderDx", index == 1 ? "11" : null)));
+        }
+
+        String current = GameFixes.box64Preset(shortcut);
         int selected = -1;
         for (int i = 0; i < ids.length; i++) if (ids[i].equals(current)) selected = i;
         section(R.string.deck_compat, R.string.deck_compat_hint, DeckUi.chips(context, presets, selected, (index) -> put("box64Preset", ids[index])));

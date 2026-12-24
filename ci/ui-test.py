@@ -72,6 +72,8 @@ print(sh('shell', 'getprop', 'ro.product.cpu.abilist').decode())
 sh('shell', 'mkdir', '-p', "'/sdcard/Download/Darksiders II Deathinitive Edition'")
 sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/Darksiders2.exe')
 sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/trainer.exe')
+sh('shell', 'mkdir', '-p', "'/sdcard/Download/Tomb Raider GOTY'")
+sh('push', 'sample/game.exe', '/sdcard/Download/Tomb Raider GOTY/TombRaider.exe')
 print(sh('install', '-g', 'Old.apk', timeout=400).decode())
 sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
 # Shared runners often hit GitHub's hourly limit for anonymous requests, and a fresh emulator is slow, so both get retries.
@@ -166,7 +168,7 @@ tap('Game runtimes'); wait('NVIDIA PhysX'); shot('16-runtimes'); no_crash('runti
 for i, item in enumerate(['Input Controls', 'Containers', 'Settings']):
     menu(item); time.sleep(2)
     if item == 'Input Controls':
-        for skin in ('Shadow plasma', 'Ice', 'Fire', 'Fire and ice'): tap(skin); time.sleep(2); shot('skin-' + skin.lower().replace(' ', '-'))
+        for skin in ('Shadow plasma', 'Ice', 'Fire', 'Fire and ice'): tap(skin); time.sleep(3); shot('skin-' + skin.lower().replace(' ', '-'))
     shot(f'{17 + i}-{item.lower().replace(" ", "-")}'); no_crash(item)
 sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
 
@@ -192,7 +194,7 @@ def panel_to(text):
 panel_to('Strong'); tap('Strong'); shot('32-quick-sharpen'); no_crash('sharpen')
 panel_to('Shadow plasma'); tap('Shadow plasma'); tap('Quick menu'); time.sleep(3); shot('skin-game-shadow'); no_crash('skins')
 tap('Quick menu'); time.sleep(1); panel_to('Fire and ice'); tap('Fire and ice'); tap('Quick menu'); time.sleep(3); shot('skin-game-mix'); no_crash('skins')
-tap('Quick menu'); time.sleep(1); panel_to('Trainer keys'); shot('33-quick-trainer'); tap('Trainer keys'); time.sleep(1); shot('34-trainer-pad'); tap('F1'); tap('N5'); no_crash('trainer pad')
+tap('Quick menu'); time.sleep(1); panel_to('Trainer keys'); shot('33-quick-trainer'); tap('Trainer keys'); time.sleep(1); tap('F1'); tap('N5'); shot('34-trainer-pad'); no_crash('trainer pad')
 tap('Quick menu'); time.sleep(1); panel_to('With a button'); tap('With a button'); shot('35-quick-gyro'); panel_to('Calibrate'); tap('Calibrate'); time.sleep(6); shot('36-gyro-calibrated'); no_crash('gyro')
 tap('Close'); time.sleep(1); shot('37-gyro-button')
 entry = sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(); print(entry)
@@ -229,4 +231,14 @@ sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
 time.sleep(12); shot('26-launch'); no_crash('launch')
 if 'exePath' not in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(): raise SystemExit('Game entry damaged by launch')
 time.sleep(15); shot('27-later'); no_crash('launch, later')
+# Tomb Raider starts with DirectX 9 unless the player says otherwise.
+sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('إضافة لعبة')
+tap('إضافة لعبة'); tap('Tomb Raider GOTY'); tap('TombRaider.exe'); time.sleep(2)
+b = [n for n in nodes() if n[0] in ('موافق', 'OK', 'حسنًا', 'حسناً')]; print('confirm:', b)
+x = b[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x[3]) // 2)); time.sleep(15); shot('40-two-games'); no_crash('second game')
+desktop = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop'
+path = [l for l in sh('shell', f'ls {desktop}/*.desktop').decode().splitlines() if 'Tomb' in l][0].strip()
+sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --es shortcut_path ' + path.replace(' ', '\\ ')); time.sleep(14); no_crash('tomb raider')
+reg = sh('shell', f'grep -A4 -i "Tomb Raider" /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/user.reg', check=False).decode(); print(reg)
+if '"RenderAPI"=dword:00000009' not in reg: raise SystemExit('Tomb Raider was not set to DirectX 9')
 print('UI test passed')

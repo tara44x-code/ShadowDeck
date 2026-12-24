@@ -160,4 +160,14 @@
     <string name="deck_skin_hint">لتغيير شكل زر واحد، افتح محرر الأزرار والمس الزر ثم علامة الترس.</string>
     <string name="deck_trainer_to_game">العودة إلى اللعبة</string>
     <string name="deck_trainer_to_trainer">عرض الترينر</string>
+    <string name="deck_skin_motion">حركة الأزرار</string>
+    <string name="deck_skin_moving">متحركة</string>
+    <string name="deck_skin_still">ثابتة</string>
+    <string name="deck_trainer_waiting">بانتظار الترينر…</string>
+    <string name="deck_trainer_key_arrived">%1$s: وصل التعديل إلى اللعبة</string>
+    <string name="deck_trainer_key_lost">%1$s: لم يصل التعديل إلى اللعبة</string>
+    <string name="deck_trainer_key_nothing">%1$s: لم يغيّر الترينر كود اللعبة</string>
+    <string name="deck_tomb_raider">رسوميات Tomb Raider</string>
+    <string name="deck_dx9">DirectX 9، أثبت</string>
+    <string name="deck_tomb_raider_hint">يستهلك DirectX 9 ذاكرة أقل. أما DirectX 11 فأجمل وقد يغلق اللعبة وحدها.</string>
 </resources>

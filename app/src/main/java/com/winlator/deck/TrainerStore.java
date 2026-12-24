@@ -124,6 +124,46 @@ public abstract class TrainerStore {
         return count;
     }
 
+    static int countAnswers(List<String> log) {
+        int count = 0;
+        for (String line : log) if (line.startsWith("refreshed") || line.startsWith("key ")) count++;
+        return count;
+    }
+
+    /** What became of the last trainer key: its name first, then "+" when the game got the change, "-" when nothing changed. */
+    static String[] lastKey(List<String> log) {
+        for (int i = log.size() - 1; i >= 0; i--) {
+            String line = log.get(i);
+            int at = line.lastIndexOf(", key ");
+            if (line.startsWith("refreshed") && at > 0) {
+                String name = line.substring(at + 6).split(" ")[0];
+                boolean delivered = line.contains("written by the game") || !line.contains(", 0 ok");
+                return new String[]{name, delivered ? "+" : "!"};
+            }
+            if (line.startsWith("key ") && line.contains(": ")) return new String[]{line.substring(4, line.indexOf(": ")), "-"};
+        }
+        return null;
+    }
+
+    /** One line for the player, or null when no key was pressed yet. */
+    static String describeLastKey(Context context, Container container) {
+        String[] last = lastKey(syncLog(container));
+        if (last == null || last[0].equals("-")) return null;
+        return context.getString(last[1].equals("+") ? R.string.deck_trainer_key_arrived : last[1].equals("!") ? R.string.deck_trainer_key_lost : R.string.deck_trainer_key_nothing, last[0]);
+    }
+
+    /** Kept even when the error log is off, so that a trainer problem can always be looked into. */
+    public static void saveReport(Shortcut shortcut) {
+        if (shortcut == null) return;
+        ArrayList<String> lines = syncLog(shortcut.container);
+        if (lines.isEmpty()) return;
+        lines.add(0, shortcut.name+" | "+shortcut.path);
+        lines.add(1, "Trainer: "+shortcut.getExtra("trainerPath")+" | Box64: "+GameFixes.box64Preset(shortcut));
+        File file = new File(GameStore.userDir("Logs"), shortcut.name+".trainer.txt");
+        file.getParentFile().mkdirs();
+        FileUtils.writeString(file, String.join("\n", lines)+"\n");
+    }
+
     /** Null when nothing is chosen. The file itself may have been deleted since. */
     public static File file(Shortcut shortcut) {
         String path = shortcut.getExtra("trainerPath");

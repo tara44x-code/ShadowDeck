@@ -160,4 +160,14 @@
     <string name="deck_skin_hint">To give one button its own style, open the controls editor, tap the button, then the gear.</string>
     <string name="deck_trainer_to_game">Back to game</string>
     <string name="deck_trainer_to_trainer">Show trainer</string>
+    <string name="deck_skin_motion">Moving buttons</string>
+    <string name="deck_skin_moving">Moving</string>
+    <string name="deck_skin_still">Still</string>
+    <string name="deck_trainer_waiting">Waiting for the trainer…</string>
+    <string name="deck_trainer_key_arrived">%1$s: the change reached the game</string>
+    <string name="deck_trainer_key_lost">%1$s: the change did not reach the game</string>
+    <string name="deck_trainer_key_nothing">%1$s: the trainer did not change the game\'s code</string>
+    <string name="deck_tomb_raider">Tomb Raider graphics</string>
+    <string name="deck_dx9">DirectX 9, steadier</string>
+    <string name="deck_tomb_raider_hint">DirectX 9 uses less memory. DirectX 11 looks better but may close by itself.</string>
 </resources>

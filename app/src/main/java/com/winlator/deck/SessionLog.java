@@ -40,6 +40,9 @@ public class SessionLog implements Callback<String> {
             for (String key : new String[]{"screenSize", "dxwrapper", "dxwrapperConfig", "graphicsDriver", "graphicsDriverConfig", "box64Preset", "wincomponents", "envVars", "execArgs", "controlsProfile"}) {
                 line(key+": "+shortcut.getExtra(key, "(default)"));
             }
+            if (GameFixes.isTombRaider(shortcut.path)) {
+                line("Tomb Raider: DirectX "+(GameFixes.usesDirectX9(shortcut) ? 9 : 11)+", Box64 "+GameFixes.box64Preset(shortcut));
+            }
             line("Default driver: "+shortcut.container.getGraphicsDriver());
             line("----");
             writer.flush();

@@ -13,19 +13,39 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #include <psapi.h>
+#include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define PAGE 4096
 #define MAX_REGIONS 256
 #define MAX_THREADS 512
-#define MAX_REFRESH 40 /* a page that keeps changing is the game's own doing */
+#define MAX_REFRESH 30 /* per minute: a page that changes more often is the game's own doing */
 #define INTERVAL 250
+#define LOG_LINES 400
 
 struct region { char *base; SIZE_T size; unsigned char *copy; unsigned char *count; };
 static struct region regions[MAX_REGIONS];
 static int regionCount;
 static unsigned char buffer[PAGE * 64];
+
+/* Read by the app to show whether patches arrive, and copied into the game's error log. */
+static void report(const char *format, ...) {
+    static int lines;
+    char line[256], path[MAX_PATH];
+    va_list args;
+    if (lines++ >= LOG_LINES) return;
+    va_start(args, format);
+    vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    printf("sdsync: %s\n", line);
+    fflush(stdout);
+    GetModuleFileNameA(NULL, path, sizeof(path) - 4);
+    lstrcatA(path, ".log");
+    FILE *file = fopen(path, lines == 1 ? "w" : "a");
+    if (file) { fprintf(file, "%s\n", line); fclose(file); }
+}
 
 static DWORD findProcess(const char *name) {
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -105,15 +125,20 @@ int main(int argc, char **argv) {
     if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
     for (int i = 0; i < 60 && !(pid = findProcess(argv[1])); i++) Sleep(500);
     HANDLE process = pid ? OpenProcess(PROCESS_ALL_ACCESS, FALSE, pid) : NULL;
-    if (!process) return 2;
+    if (!process) { report("error game %s not found", argv[1]); return 2; }
     collect(process);
     SIZE_T total = 0;
     for (int i = 0; i < regionCount; i++) total += regions[i].size;
-    printf("sdsync: watching %d regions, %u KB\n", regionCount, (unsigned)(total / 1024));
-    fflush(stdout);
+    report("watching %d region(s), %u KB of %s", regionCount, (unsigned)(total / 1024), argv[1]);
+    DWORD interval = INTERVAL, minute = GetTickCount(), slowest = 0;
 
-    while (WaitForSingleObject(process, INTERVAL) == WAIT_TIMEOUT) {
+    while (WaitForSingleObject(process, interval) == WAIT_TIMEOUT) {
         int count = 0;
+        DWORD start = GetTickCount();
+        if (start - minute > 60000) {
+            minute = start;
+            for (int i = 0; i < regionCount; i++) memset(regions[i].count, 0, regions[i].size / PAGE);
+        }
         for (int i = 0; i < regionCount; i++) {
             struct region *r = &regions[i];
             for (SIZE_T offset = 0; offset < r->size; offset += sizeof(buffer)) {
@@ -128,13 +153,16 @@ int main(int argc, char **argv) {
                 }
             }
         }
+        /* Never spend more than about a twentieth of one core on looking. */
+        DWORD spent = GetTickCount() - start;
+        interval = max(INTERVAL, min(spent * 20, 3000));
+        if (spent > slowest + 20) { slowest = spent; report("scan takes %u ms", (unsigned)spent); }
         if (!count) continue;
 
         int paused = pauseThreads(pid, threads);
         for (int i = 0; i < count; i++) refresh(process, changed[i]);
         for (int i = 0; i < paused; i++) { ResumeThread(threads[i]); CloseHandle(threads[i]); }
-        printf("sdsync: refreshed %d page(s), first %p, %d threads\n", count, changed[0], paused);
-        fflush(stdout);
+        report("refreshed %d page(s), first %p, %d threads", count, changed[0], paused);
     }
     ReleaseMutex(single);
     return 0;

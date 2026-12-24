@@ -72,9 +72,26 @@ sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Editi
 sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/trainer.exe')
 print(sh('install', '-g', 'Old.apk', timeout=400).decode())
 sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
-sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
-wait('Version', 240, exact=False); shot('00a-update-offer')
-tap('Update'); wait('Cancel', 15); shot('00b-update-download')
+# Shared runners often hit GitHub's hourly limit for anonymous requests, and a fresh emulator is slow, so both get retries.
+import urllib.request, urllib.error
+def anonymous_api():
+    try: return urllib.request.urlopen('https://api.github.com/repos/tara44x-code/ShadowDeck/releases', timeout=20).status
+    except urllib.error.HTTPError as e: return e.code
+    except Exception as e: return str(e)
+for attempt in range(8):
+    print('GitHub answers this runner with', anonymous_api())
+    sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
+    end = time.time() + 60
+    while time.time() < end and not find('Version', exact=False): time.sleep(2)
+    if find('Version', exact=False): break
+    time.sleep(60)
+wait('Version', 5, exact=False); shot('00a-update-offer')
+for attempt in range(4):
+    if find('Update'): tap('Update')
+    end = time.time() + 20
+    while time.time() < end and not find('Cancel'): time.sleep(1)
+    if find('Cancel'): break
+wait('Cancel', 5); shot('00b-update-download')
 end = time.time() + 400
 while time.time() < end:
     texts = [n[0] for n in nodes()]

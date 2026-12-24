@@ -5,6 +5,7 @@
 #include <string.h>
 static DWORD find(const char *n) { PROCESSENTRY32 e = { sizeof e }; HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0); DWORD p = 0; for (BOOL k = Process32First(s, &e); k; k = Process32Next(s, &e)) if (!lstrcmpiA(e.szExeFile, n)) p = e.th32ProcessID; return p; }
 int main(int argc, char **argv) {
+    freopen("C:\\trainer.txt", "w", stdout);
     HWND w = CreateWindowExA(0, "STATIC", "Lab Trainer", WS_OVERLAPPEDWINDOW, 100, 100, 400, 300, 0, 0, 0, 0);
     ShowWindow(w, SW_SHOW); SetForegroundWindow(w);
     printf("trainer: window up\n"); fflush(stdout);

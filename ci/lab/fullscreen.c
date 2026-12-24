@@ -13,6 +13,7 @@ static DWORD WINAPI play(void *x) {
     for (;;) { int now = 0; for (int i = 0; i < 100000; i++) now = hit(&hp); if (now != last) { printf("game: cheat %s\n", now == 2222 ? "ON" : "OFF"); fflush(stdout); last = now; } }
 }
 int main(void) {
+    freopen("C:\\fullscreen.txt", "w", stdout);
     WNDCLASSA c = { 0, proc, 0, 0, GetModuleHandleA(0), 0, LoadCursor(0, IDC_ARROW), 0, 0, "LabGame" };
     RegisterClassA(&c);
     printf("address %p\n", damage);

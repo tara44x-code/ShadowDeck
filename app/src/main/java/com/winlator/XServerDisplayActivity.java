@@ -154,6 +154,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private PerfMeter perfMeter;
     private QuickPanel quickPanel;
     private boolean uiTest = false;
+    private boolean trainerSynced = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -278,7 +279,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                     preloaderDialog.closeOnUiThread();
                     flags[0] = true;
                     // Give the game time to create its process, trainers look for it when they start.
-                    if (shortcut != null && shortcut.getExtra("trainerAuto").equals("1")) xServerView.postDelayed(() -> startTrainer(), 15000);
+                    if (shortcut != null && shortcut.getExtra("trainerAuto").equals("1")) xServerView.postDelayed(() -> {
+                        quickPanel.onTrainerStarted();
+                        startTrainer();
+                    }, 15000);
                 }
 
                 if (flags[1] && window.attributes.isViewable() && window.isDesktopWindow()) {
@@ -802,7 +806,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (!FileUtils.isSymlink(link)) {
             for (Drive drive : container.drivesIterator()) if (drive.letter.equals(letter)) FileUtils.symlink(drive.path, link.getPath());
         }
-        winHandler.exec(path, null);
+        boolean wait = false;
+        if (!trainerSynced) wait = trainerSynced = TrainerStore.startSync(this, shortcut, winHandler);
+        xServerView.postDelayed(() -> winHandler.exec(path, null), wait ? 3000 : 0);
         AppUtils.showToast(this, R.string.deck_trainer_started);
     }
 

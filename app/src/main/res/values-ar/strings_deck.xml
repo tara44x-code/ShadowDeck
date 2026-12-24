@@ -147,4 +147,7 @@
     <string name="deck_update_now">تحديث</string>
     <string name="deck_update_later">لاحقًا</string>
     <string name="deck_update_damaged">لم يجتز الملف المنزّل فحص السلامة فحُذف.</string>
+    <string name="deck_trainer_patches">تعديلات وصلت إلى اللعبة: %1$d</string>
+    <string name="deck_trainer_needs_net">هذا الترينر يحتاج ‎.NET‎. ثبّته أولًا من حزم الألعاب.</string>
+    <string name="deck_rt_net">للترينرات واللانشرات المكتوبة بـ ‎.NET‎. نزّل ملف x86.msi.</string>
 </resources>

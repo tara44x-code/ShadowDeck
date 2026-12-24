@@ -3,6 +3,7 @@ package com.winlator.deck;
 import android.content.Context;
 import android.os.Build;
 
+import com.winlator.container.Container;
 import com.winlator.container.Shortcut;
 import com.winlator.core.AppUtils;
 import com.winlator.core.Callback;
@@ -19,12 +20,14 @@ public class SessionLog implements Callback<String> {
     private static final int MAX_LINES = 40000;
     private BufferedWriter writer;
     private int lines = 0;
+    private final Container container;
 
     public static File fileFor(Shortcut shortcut) {
         return new File(GameStore.userDir("Logs"), shortcut.name+".log.txt");
     }
 
     public SessionLog(Context context, Shortcut shortcut) {
+        container = shortcut.container;
         File file = fileFor(shortcut);
         file.getParentFile().mkdirs();
         try {
@@ -47,6 +50,8 @@ public class SessionLog implements Callback<String> {
 
     public void applyEnvVars(EnvVars envVars) {
         envVars.put("WINEDEBUG", "fixme-all,err+all,+loaddll");
+        // Names the real exception when a .NET trainer dies before showing a window.
+        envVars.put("WINE_MONO_TRACE", "E:all");
         envVars.put("DXVK_LOG_LEVEL", "info");
         envVars.put("DXVK_LOG_PATH", "none");
     }
@@ -72,6 +77,7 @@ public class SessionLog implements Callback<String> {
     public synchronized void close() {
         if (writer == null) return;
         try {
+            for (String text : TrainerStore.syncLog(container)) line("trainer sync: "+text);
             writer.close();
         }
         catch (IOException e) {}

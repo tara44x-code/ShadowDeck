@@ -55,6 +55,7 @@ public class RuntimesFragment extends Fragment {
         new Runtime("Visual C++ 2015 – 2022 (x86)", R.string.deck_rt_vc86, "vc_?redist.*x86.*\\.exe", "https://aka.ms/vs/17/release/vc_redist.x86.exe"),
         new Runtime("NVIDIA PhysX", R.string.deck_rt_physx, "physx.*\\.(exe|msi)", "https://www.nvidia.com/en-us/drivers/physx/physx-9-23-1019-driver/"),
         new Runtime("OpenAL", R.string.deck_rt_openal, "oalinst.*\\.exe", "https://www.openal.org/downloads/"),
+        new Runtime(".NET (Wine Mono 10.1.0)", R.string.deck_rt_net, "wine-mono-10\\.1\\.0.*\\.msi", "https://dl.winehq.org/wine/wine-mono/10.1.0/"),
         new Runtime("All in One Runtimes", R.string.deck_rt_aio, "(aio|all.?in.?one).*runtimes?.*\\.exe", null)
     };
 

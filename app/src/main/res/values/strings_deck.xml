@@ -147,4 +147,7 @@
     <string name="deck_update_now">Update</string>
     <string name="deck_update_later">Later</string>
     <string name="deck_update_damaged">The downloaded file did not pass the safety check and was deleted.</string>
+    <string name="deck_trainer_patches">Changes delivered to the game: %1$d</string>
+    <string name="deck_trainer_needs_net">This trainer needs .NET. Install it from Game runtimes first.</string>
+    <string name="deck_rt_net">For trainers and launchers written in .NET. Get the x86.msi file.</string>
 </resources>

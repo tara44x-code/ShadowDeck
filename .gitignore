@@ -7,3 +7,4 @@ local.properties
 .cxx/
 .externalNativeBuild/
 *.iml
+app/src/main/assets/sdsync.exe

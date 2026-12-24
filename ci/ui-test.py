@@ -84,8 +84,9 @@ def anonymous_api():
     try: return urllib.request.urlopen('https://api.github.com/repos/tara44x-code/ShadowDeck/releases', timeout=20).status
     except urllib.error.HTTPError as e: return e.code
     except Exception as e: return str(e)
+answers = []
 for attempt in range(8):
-    print('GitHub answers this runner with', anonymous_api())
+    answers.append(anonymous_api()); print('GitHub answers this runner with', answers[-1])
     sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
     end = time.time() + 60
     while time.time() < end and not find('Version', exact=False): time.sleep(2)
@@ -95,19 +96,24 @@ for attempt in range(8):
     while time.time() < end and not find('Version', exact=False): time.sleep(3)
     if find('Version', exact=False): break
     sh('shell', 'pm', 'clear', PKG); sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
-wait('Version', 5, exact=False); shot('00a-update-offer')
-for attempt in range(4):
-    tap('Update'); time.sleep(4)
-    if not find('Later'): break
-shot('00b-update-download')
-end = time.time() + 400
-while time.time() < end:
-    texts = [n[0] for n in nodes()]
-    if any('install an update' in t or 'want to install' in t for t in texts): break
-    time.sleep(3)
-else: shot('FAILED'); raise SystemExit('Installer did not open: ' + str(texts))
-print('installer:', [t for t in texts if t]); shot('00c-update-installer'); no_crash('updater')
-sh('shell', 'input', 'keyevent', 'BACK'); sh('shell', 'am', 'force-stop', PKG)
+# Only a runner that GitHub refused every single time may go on without the offer: no app could have got an answer there.
+refused = all(x in (403, 429) for x in answers) and not find('Version', exact=False)
+if refused: print('SKIPPED: update offer, GitHub refused this runner', len(answers), 'times')
+else:
+    wait('Version', 5, exact=False); shot('00a-update-offer')
+    for attempt in range(4):
+        tap('Update'); time.sleep(4)
+        if not find('Later'): break
+    shot('00b-update-download')
+    end = time.time() + 400
+    while time.time() < end:
+        texts = [n[0] for n in nodes()]
+        if any('install an update' in t or 'want to install' in t for t in texts): break
+        time.sleep(3)
+    else: shot('FAILED'); raise SystemExit('Installer did not open: ' + str(texts))
+    print('installer:', [t for t in texts if t]); shot('00c-update-installer'); no_crash('updater')
+    sh('shell', 'input', 'keyevent', 'BACK'); sh('shell', 'am', 'force-stop', PKG)
+sh('shell', 'am', 'force-stop', PKG)
 # Installing the new build over the old one must keep working, like it will for users.
 print(sh('install', '-r', '-g', 'ShadowDeck.apk', timeout=400).decode())
 print(sh('shell', f'dumpsys package {PKG} | grep versionName').decode())

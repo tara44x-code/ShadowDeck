@@ -2,7 +2,7 @@
 # A trainer window must not leave a full screen game minimised, and its keys must reach the game's code.
 # Runs on ordinary Wine: the bundled one only draws on the app's own display server.
 set -uo pipefail
-export WINEPREFIX=/tmp/windowtest WINEDEBUG=-all DISPLAY=:7 WINEDLLOVERRIDES='mscoree,mshtml='
+export WINEPREFIX=$HOME/windowtest WINEDEBUG=-all DISPLAY=:7 WINEDLLOVERRIDES='mscoree,mshtml='
 D=$WINEPREFIX/drive_c
 Xvfb :7 -screen 0 1152x720x24 -ac >/dev/null 2>&1 & sleep 2
 which wine wineboot wineserver; wine --version; WINEDEBUG=err+all timeout 120 wine wineboot -i 2>&1 | tail -5; wineserver -w; ls $WINEPREFIX

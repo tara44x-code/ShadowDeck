@@ -12,7 +12,9 @@ jobs:
       - run: |
           sudo apt-get update -qq; sudo apt-get install -y -qq gcc-mingw-w64 mono-mcs >/dev/null
           mkdir lab
-          for x in 64 32; do a=$([ $x = 64 ] && echo x86_64 || echo i686); for f in game trainer; do $a-w64-mingw32-gcc -O1 -static ci/lab/$f.c -o lab/$f$x.exe; done; done
+          for x in 64 32; do a=$([ $x = 64 ] && echo x86_64 || echo i686); for f in game patch; do $a-w64-mingw32-gcc -O1 -static ci/lab/$f.c -o lab/$f$x.exe; done; done
+          x86_64-w64-mingw32-gcc -O2 -Wall -static -s tools/sdsync/sdsync.c -lpsapi -o lab/sdsync.exe
+          V=$(strings -a -el <(zstd -dc app/src/main/assets/rootfs.tzst | tar xO ./opt/wine/lib/wine/x86_64-windows/appwiz.cpl) | grep -o 'wine-mono-[0-9.]*[0-9]' | head -1); echo "mono $V"; curl -fsSL -o lab/$V-x86.msi https://dl.winehq.org/wine/wine-mono/${V#wine-mono-}/$V-x86.msi
           mcs -r:System.Windows.Forms.dll -out:lab/hello.exe ci/lab/hello.cs || true; ls -la lab
       - uses: actions/upload-artifact@v4
         with: { name: lab, path: lab, retention-days: 1 }

@@ -19,6 +19,7 @@ int main(int argc, char **argv) {
         int now = GetAsyncKeyState('1') < 0;
         if (now && !down) { on = !on; WriteProcessMemory(g, at + offset, on ? &to : &from, 4, 0); printf("trainer: key 1, %s\n", on ? "on" : "off"); fflush(stdout); }
         down = now; Sleep(20);
+        static HWND was; HWND top = GetForegroundWindow(); if (top != was) { char title[64] = "-"; GetWindowTextA(top, title, 64); printf("trainer: %s%s\n", top == w ? "in front" : "behind ", top == w ? "" : title); fflush(stdout); was = top; }
     }
     return 0;
 }

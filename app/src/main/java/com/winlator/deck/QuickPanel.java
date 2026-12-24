@@ -44,6 +44,7 @@ public class QuickPanel {
     private View panel;
     private TextView measureView;
     private String measureText;
+    private boolean trainerStarted;
 
     public QuickPanel(FrameLayout root, Shortcut shortcut, com.winlator.xserver.XServer xServer, PerfMeter meter, GyroController gyro, Host host) {
         this.context = root.getContext();
@@ -257,8 +258,11 @@ public class QuickPanel {
         if (!path.isEmpty()) {
             TextView name = DeckUi.text(context, FileUtils.getName(path), 14, DeckUi.TEXT, false);
             content.addView(name, DeckUi.fill(context, 0));
+            int patches = TrainerStore.countPatches(TrainerStore.syncLog(shortcut.container));
+            if (trainerStarted && patches >= 0) content.addView(DeckUi.text(context, context.getString(R.string.deck_trainer_patches, patches), 13, patches > 0 ? DeckUi.NEON : DeckUi.TEXT_DIM, false), DeckUi.fill(context, 4));
             content.addView(DeckUi.button(context, context.getString(R.string.deck_trainer_start), true, () -> {
                 close();
+                trainerStarted = true;
                 host.startTrainer();
             }), DeckUi.fill(context, 8));
         }
@@ -283,6 +287,11 @@ public class QuickPanel {
         row.addView(windows, params);
         content.addView(row, DeckUi.fill(context, 8));
         section(column, R.string.deck_trainer, R.string.deck_trainer_hint, content);
+    }
+
+    /** The trainer was started together with the game. */
+    public void onTrainerStarted() {
+        trainerStarted = true;
     }
 
     public void setTrainerPad(boolean visible) {

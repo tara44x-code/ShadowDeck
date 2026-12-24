@@ -10,6 +10,7 @@ import com.winlator.xserver.extensions.PresentExtension;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -46,6 +47,13 @@ public class DeckTest {
         for (int i = 0; i < 60; i++) swinging.add(i % 3 == 0 ? 41f : 58f);
         assertEquals(40, PerfMeter.analyze(swinging).suggestedLimit);
         assertEquals(0, PerfMeter.analyze(Collections.nCopies(60, 22f)).suggestedLimit);
+    }
+
+    @Test
+    public void trainerSyncStatus() {
+        assertEquals(-1, TrainerStore.countPatches(Collections.emptyList()));
+        assertEquals(-1, TrainerStore.countPatches(Collections.singletonList("error game x.exe not found")));
+        assertEquals(1, TrainerStore.countPatches(Arrays.asList("watching 1 region(s), 52 KB of game.exe", "scan takes 30 ms", "refreshed 1 page(s), first 0, 4 threads")));
     }
 
     @Test

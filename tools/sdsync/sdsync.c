@@ -120,6 +120,10 @@ int main(int argc, char **argv) {
     static char *changed[1024];
     DWORD pid = 0;
     if (argc < 2) return 1;
+    /* Some launchers pass the quotes on as part of the name. */
+    char *name = argv[1];
+    size_t length = strlen(name);
+    if (length > 2 && name[0] == '"' && name[length - 1] == '"') { name[length - 1] = 0; argv[1] = name + 1; }
 
     HANDLE single = CreateMutexA(NULL, TRUE, "ShadowDeckTrainerSync");
     if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
@@ -142,10 +146,10 @@ int main(int argc, char **argv) {
         for (int i = 0; i < regionCount; i++) {
             struct region *r = &regions[i];
             for (SIZE_T offset = 0; offset < r->size; offset += sizeof(buffer)) {
-                SIZE_T length = min(sizeof(buffer), r->size - offset);
-                if (!ReadProcessMemory(process, r->base + offset, buffer, length, NULL)) continue;
-                if (!memcmp(buffer, r->copy + offset, length)) continue;
-                for (SIZE_T p = 0; p < length; p += PAGE) {
+                SIZE_T part = min(sizeof(buffer), r->size - offset);
+                if (!ReadProcessMemory(process, r->base + offset, buffer, part, NULL)) continue;
+                if (!memcmp(buffer, r->copy + offset, part)) continue;
+                for (SIZE_T p = 0; p < part; p += PAGE) {
                     if (!memcmp(buffer + p, r->copy + offset + p, PAGE)) continue;
                     memcpy(r->copy + offset + p, buffer + p, PAGE);
                     unsigned char *seen = &r->count[(offset + p) / PAGE];

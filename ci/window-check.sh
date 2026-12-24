@@ -1,21 +1,28 @@
 #!/bin/bash
+# A trainer window must not leave a full screen game minimised, and its keys must reach the game's code.
+# Runs on ordinary Wine: the bundled one only draws on the app's own display server.
 set -uo pipefail
-source ci/wine-smoke.sh
-set +e
-i686-w64-mingw32-gcc -O1 -static -s ci/lab/trainer.c -o "$PREFIX/drive_c/trainer.exe"
-export WINEDEBUG=fixme-all,+seh,+loaddll,+event; W="$ROOT/opt/wine/bin/wine"
-ln -sfn /tmp/.X11-unix "$ROOT/tmp/.X11-unix"
-n=0
-try() { n=$((n+1)); export DISPLAY=:$n; echo "=== $n: $*"; Xvfb :$n -screen 0 "$@" -ac >/tmp/x$n.txt 2>&1 & X=$!; sleep 1.5
-  timeout 25 bash -c "$(declare -f run); run '$W' explorer /desktop=${DESK:-nogui},1152x720 'C:\\trainer.exe'" >/tmp/o$n.txt 2>&1
-  tr -d '\r' < "$PREFIX/drive_c/trainer.txt" | head -8; grep -c handle_syscall_fault /tmp/o$n.txt; grep -B14 -m1 handle_syscall_fault /tmp/o$n.txt | cut -c1-170; rm "$PREFIX/drive_c/trainer.txt"
-  run "$W" "$ROOT/none" >/dev/null 2>&1; pkill -9 -f wineserver; pkill -9 -f trainer.exe; pkill -9 -f explorer; kill $X; sleep 1; }
-export ROOT PREFIX
-try 1152x720x24 -extension MIT-SHM
-try 1280x800x24 -extension MIT-SHM -extension Composite
-try 1152x720x24 -extension MIT-SHM -extension RENDER
-try 1152x720x24 -extension MIT-SHM -extension XInputExtension -extension GLX
-try 1152x720x24 -extension MIT-SHM -extension XFIXES -extension RANDR
-DESK=shell try 1152x720x24 -extension MIT-SHM
-unset DESK
-strings "$ROOT/opt/wine/lib/wine/x86_64-unix/winex11.so" | grep '^X[A-Z][a-zA-Z0-9]*$\|^xcb' | sort -u | tr '\n' ' '
+export WINEPREFIX=/tmp/windowtest WINEDEBUG=-all DISPLAY=:7 WINEDLLOVERRIDES='mscoree,mshtml='
+D=$WINEPREFIX/drive_c
+Xvfb :7 -screen 0 1152x720x24 -ac >/dev/null 2>&1 & sleep 2
+wineboot -i >/dev/null 2>&1; wineserver -w
+for f in fullscreen trainer; do x86_64-w64-mingw32-gcc -O1 -static -s ci/lab/$f.c -o "$D/$f.exe" || exit 1; done
+mkdir -p "$D/ShadowDeck" "$D/ترينر"; mv "$D/trainer.exe" "$D/ترينر/"
+bash tools/sdsync/build.sh "$D/ShadowDeck/sdsync.exe" || exit 1
+export LC_ALL=C.UTF-8
+printf '%s' 'C:\ترينر\trainer.exe' > "$D/ShadowDeck/trainer.txt"
+inside() { wine explorer /desktop=game,1152x720 "$@" & }
+inside 'C:\fullscreen.exe'; sleep 6
+inside 'C:\ShadowDeck\sdsync.exe' '"fullscreen.exe"'; sleep 14
+for i in 1 2 3 4; do xdotool keydown 1; sleep 0.15; xdotool keyup 1; sleep 2; done
+echo "game: SWITCH TO TRAINER" >> "$D/marks.txt"
+inside 'C:\ShadowDeck\sdsync.exe' /front trainer.exe; sleep 6; cp "$D/trainer.txt" /tmp/t1.txt
+inside 'C:\ShadowDeck\sdsync.exe' /front fullscreen.exe
+for i in $(seq 40); do grep -q 'game: end' "$D/fullscreen.txt" && break; sleep 2; done
+tr -d '\r' < "$D/fullscreen.txt" | tee /tmp/g.txt; tr -d '\r' < "$D/trainer.txt" | tee /tmp/t.txt; tr -d '\r' < "$D/ShadowDeck/sdsync.exe.log" | tee /tmp/s.txt
+fail() { echo "Trainer window test failed: $*"; exit 1; }
+[ "$(grep -c 'game: cheat ON' /tmp/g.txt)" = 2 ] && [ "$(grep -c 'game: cheat OFF' /tmp/g.txt)" = 2 ] || fail "keys"
+grep -q '^game brought back\|^game stayed' /tmp/s.txt || fail "the game did not come back"
+tr -d '\r' < /tmp/t1.txt | grep '^trainer: \(in front\|behind\)' | tail -1 | grep -q 'in front' || fail "switching to the trainer"
+grep -q 'game: end, IN FRONT' /tmp/g.txt || fail "switching to the game"
+echo "Trainer window test passed"

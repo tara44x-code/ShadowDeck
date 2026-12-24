@@ -71,7 +71,7 @@ public abstract class Updater {
         }));
     }
 
-    private static String installedVersion(Context context) {
+    static String installedVersion(Context context) {
         try {
             return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
         }

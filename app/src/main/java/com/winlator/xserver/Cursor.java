@@ -1,6 +1,9 @@
 package com.winlator.xserver;
 
 public class Cursor extends XResource {
+    public static final int SHAPE_UNSEEN = -2, SHAPE_OWN = -1;
+    /** Which of the standard pointers this is, see PointerShapes. */
+    public int shape = SHAPE_UNSEEN;
     public final int hotSpotX;
     public final int hotSpotY;
     public final Drawable cursorImage;

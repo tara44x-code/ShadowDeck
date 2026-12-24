@@ -25,13 +25,15 @@ import androidx.fragment.app.FragmentManager;
 import androidx.preference.PreferenceManager;
 
 import com.google.android.material.navigation.NavigationView;
-import com.winlator.contentdialog.AboutDialog;
 import com.winlator.core.AppUtils;
 import com.winlator.core.Callback;
 import com.winlator.core.LocaleHelper;
 import com.winlator.core.PreloaderDialog;
+import com.winlator.deck.AboutFragment;
+import com.winlator.deck.AppearanceFragment;
 import com.winlator.deck.LibraryFragment;
 import com.winlator.deck.RuntimesFragment;
+import com.winlator.deck.SavesFragment;
 import com.winlator.deck.Updater;
 import com.winlator.xenvironment.RootFSInstaller;
 
@@ -214,6 +216,12 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             case R.id.menu_item_input_controls:
                 showFragment(new InputControlsFragment(selectedProfileId));
                 break;
+            case R.id.menu_item_appearance:
+                showFragment(new AppearanceFragment());
+                break;
+            case R.id.menu_item_saves:
+                showFragment(new SavesFragment());
+                break;
             case R.id.menu_item_settings:
                 showFragment(new SettingsFragment());
                 break;
@@ -221,7 +229,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 Updater.check(this, true);
                 break;
             case R.id.menu_item_about:
-                (new AboutDialog(this)).show();
+                showFragment(new AboutFragment());
                 break;
         }
         return true;

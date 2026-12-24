@@ -22,7 +22,10 @@ public abstract class WineThemeManager {
     public enum Theme {LIGHT, DARK}
     public enum BackgroundType {IMAGE, COLOR}
     public static final String DEFAULT_DESKTOP_THEME = Theme.LIGHT+","+BackgroundType.IMAGE+",#0277bd";
-    public static final String DEFAULT_WALLPAPER_ID = "wallpaper-1";
+    public static final String DEFAULT_WALLPAPER_ID = "wallpaper-4";
+    public static final String[] WALLPAPERS = {"wallpaper-4", "wallpaper-5", "wallpaper-6", "wallpaper-7", "wallpaper-1", "wallpaper-2", "wallpaper-3"};
+    /** Raised when the pictures change, so that every environment gets its wallpaper written again. */
+    public static final String REVISION = "r2";
 
     public static class ThemeInfo {
         public final Theme theme;
@@ -44,7 +47,8 @@ public abstract class WineThemeManager {
             }
 
             String lastValue = values[values.length-1];
-            wallpaperId = lastValue.startsWith("wallpaper-") ? lastValue : (lastValue.equals("0") ? DEFAULT_WALLPAPER_ID : "user-wallpaper");
+            // The user's own picture is stored as its time; "0", or nothing after the colour, is the default one.
+            wallpaperId = lastValue.startsWith("wallpaper-") ? lastValue : (lastValue.matches("[1-9]\\d*") ? "user-wallpaper" : DEFAULT_WALLPAPER_ID);
         }
     }
 
@@ -129,7 +133,7 @@ public abstract class WineThemeManager {
     }
 
     private static void createWallpaperBMPFile(Context context, String wallpaperId, ScreenInfo screenInfo) {
-        final int outputHeight = 480;
+        final int outputHeight = Math.min(screenInfo.height, 1200);
         int outputWidth = (int)Math.ceil(((float)outputHeight / screenInfo.height) * screenInfo.width);
 
         Bitmap outputBitmap = Bitmap.createBitmap(outputWidth, outputHeight, Bitmap.Config.ARGB_8888);
@@ -137,11 +141,16 @@ public abstract class WineThemeManager {
         Canvas canvas = new Canvas(outputBitmap);
 
         File userWallpaperFile = getUserWallpaperFile(context);
+        if (wallpaperId.equals("user-wallpaper") && !userWallpaperFile.isFile()) wallpaperId = DEFAULT_WALLPAPER_ID;
         if (wallpaperId.equals("user-wallpaper") && userWallpaperFile.isFile()) {
             Bitmap image = BitmapFactory.decodeFile(userWallpaperFile.getPath());
-            Rect srcRect = new Rect(0, 0, image.getWidth(), image.getHeight());
-            Rect dstRect = new Rect(0, 0, outputWidth, outputHeight);
-            canvas.drawBitmap(image, srcRect, dstRect, paint);
+            if (image == null) return;
+            drawFilling(canvas, image, outputWidth, outputHeight, paint);
+        }
+        else if (isPhoto(wallpaperId)) {
+            Bitmap image = loadWallpaper(context, wallpaperId, outputWidth);
+            if (image == null) return;
+            drawFilling(canvas, image, outputWidth, outputHeight, paint);
         }
         else if (wallpaperId.startsWith("wallpaper-")) {
             String wallpaperDir = "wallpapers/"+wallpaperId;
@@ -183,6 +192,37 @@ public abstract class WineThemeManager {
 
         RootFS rootFS = RootFS.find(context);
         MSBitmap.create(outputBitmap, new File(rootFS.getRootDir(), RootFS.USER_CACHE_PATH +"/wallpaper.bmp"));
+    }
+
+    private static void drawFilling(Canvas canvas, Bitmap image, int width, int height, Paint paint) {
+        paint.setFilterBitmap(true);
+        float scale = Math.max((float)width / image.getWidth(), (float)height / image.getHeight());
+        float halfWidth = image.getWidth() * scale * 0.5f, halfHeight = image.getHeight() * scale * 0.5f;
+        canvas.drawBitmap(image, null, new RectF(width * 0.5f - halfWidth, height * 0.5f - halfHeight, width * 0.5f + halfWidth, height * 0.5f + halfHeight), paint);
+    }
+
+    /** The newer wallpapers fill the desktop; the first three are a small picture on plain colours. */
+    private static boolean isPhoto(String wallpaperId) {
+        return wallpaperId.startsWith("wallpaper-") && wallpaperId.compareTo("wallpaper-4") >= 0;
+    }
+
+    /** At least as wide as asked for, where the picture is that big. */
+    public static Bitmap loadWallpaper(Context context, String wallpaperId, int width) {
+        String path = "wallpapers/"+wallpaperId+"/image."+(isPhoto(wallpaperId) ? "jpg" : "png");
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        ImageUtils.getBitmapFromAsset(context, path, null, options);
+        options.inJustDecodeBounds = false;
+        options.inSampleSize = 1;
+        while (options.outWidth / (options.inSampleSize * 2) >= width) options.inSampleSize *= 2;
+        return ImageUtils.getBitmapFromAsset(context, path, null, options);
+    }
+
+    /** The same theme with another wallpaper. */
+    public static String withWallpaper(Context context, String theme, String wallpaperId) {
+        ThemeInfo info = new ThemeInfo(theme);
+        String value = wallpaperId.equals("user-wallpaper") ? String.valueOf(Math.max(1, getUserWallpaperFile(context).lastModified())) : wallpaperId;
+        return info.theme+","+BackgroundType.IMAGE+","+String.format(java.util.Locale.ENGLISH, "#%06x", info.backgroundColor & 0xffffff)+","+value;
     }
 
     public static File getUserWallpaperFile(Context context) {

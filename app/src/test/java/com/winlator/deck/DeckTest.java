@@ -184,4 +184,92 @@ public class DeckTest {
         assertEquals("388410", results.get(0).id);
         assertEquals(LibraryFragment.normalize("Darksiders II: Deathinitive Edition"), LibraryFragment.normalize("Darksiders II Deathinitive Edition®"));
     }
+
+    @Test
+    public void standardPointersAreRecognised() {
+        assertEquals(PointerShapes.COUNT, PointerShapes.OUTLINES.length);
+        for (int i = 0; i < PointerShapes.COUNT; i++) {
+            int[] spot = PointerShapes.SPOTS[i], rows = PointerShapes.OUTLINES[i].clone();
+            assertEquals(i, PointerShapes.recognise(rows, spot[0], spot[1]));
+            // Some of the soft edge may have been cut differently.
+            rows[7] ^= 1 << 4;
+            rows[12] ^= 1 << 9;
+            assertEquals(i, PointerShapes.recognise(rows, spot[0], spot[1]));
+            assertEquals(-1, PointerShapes.recognise(rows, 3, 17));
+        }
+        int[] block = new int[20];
+        Arrays.fill(block, 0xfffff);
+        assertEquals(-1, PointerShapes.recognise(block, 0, 0));
+        assertEquals(-1, PointerShapes.recognise(new int[20], 0, 0));
+    }
+
+    @Test
+    public void frameEffectsHaveNoSeam() {
+        for (int effect = FramePainter.SMOKE; effect <= FramePainter.ICE; effect++) {
+            FramePainter painter = new FramePainter(effect, 110, 165, 9, 10, 0.6f);
+            int[] first = painter.paint(0, 60), second = painter.paint(1, 60), last = painter.paint(59, 60);
+            assertTrue(difference(first, painter.paint(60, 60)) < 0.2);
+            assertTrue(difference(last, first) < difference(first, second) * 2 + 1);
+            assertTrue(difference(painter.paint(30, 60), first) > 0);
+            // The picture itself stays free.
+            assertEquals(0, first[first.length / 2 + painter.width / 2]);
+        }
+    }
+
+    private static double difference(int[] a, int[] b) {
+        long sum = 0;
+        for (int i = 0; i < a.length; i++) sum += Math.abs((a[i] >>> 24) - (b[i] >>> 24));
+        return (double)sum / a.length;
+    }
+
+    private static void write(java.io.File file, String text) throws Exception {
+        file.getParentFile().mkdirs();
+        java.nio.file.Files.write(file.toPath(), text.getBytes("UTF-8"));
+    }
+
+    private static String read(java.io.File file) throws Exception {
+        return new String(java.nio.file.Files.readAllBytes(file.toPath()), "UTF-8");
+    }
+
+    @Test
+    public void savesComeBack() throws Exception {
+        java.io.File root = java.nio.file.Files.createTempDirectory("saves").toFile(), one = new java.io.File(root, "1"), two = new java.io.File(root, "2");
+        write(new java.io.File(one, "users/xuser/Documents/My Games/\u0644\u0639\u0628\u0629/slot 1.sav"), "level 7");
+        write(new java.io.File(one, "users/xuser/AppData/Local/Game/Saved/a.sav"), "a");
+        write(new java.io.File(one, "users/xuser/AppData/Local/Temp/b.sav"), "b");
+        write(new java.io.File(one, "users/xuser/AppData/Roaming/Microsoft/c.sav"), "c");
+        write(new java.io.File(one, "windows/d.sav"), "d");
+        write(new java.io.File(two, "ProgramData/Emu/save.bin"), "two");
+        java.nio.file.Files.createSymbolicLink(new java.io.File(one, "users/xuser/Documents/link").toPath(), root.toPath());
+        java.util.HashMap<Integer, java.io.File> drives = new java.util.HashMap<>();
+        drives.put(1, one);
+        drives.put(2, two);
+        java.io.File zip = new java.io.File(root, "out/saves.zip");
+        assertEquals(3, SaveBackup.write(drives, zip).files);
+
+        write(new java.io.File(one, "users/xuser/Documents/My Games/\u0644\u0639\u0628\u0629/slot 1.sav"), "broken");
+        new java.io.File(one, "users/xuser/AppData/Local/Game/Saved/a.sav").delete();
+        write(new java.io.File(one, "users/xuser/Documents/new.sav"), "new");
+        // Environment 2 was deleted since: its saves go to the first one.
+        drives.remove(2);
+        assertEquals(3, SaveBackup.restore(zip, drives, one));
+        assertEquals("level 7", read(new java.io.File(one, "users/xuser/Documents/My Games/\u0644\u0639\u0628\u0629/slot 1.sav")));
+        assertEquals("a", read(new java.io.File(one, "users/xuser/AppData/Local/Game/Saved/a.sav")));
+        assertEquals("new", read(new java.io.File(one, "users/xuser/Documents/new.sav")));
+        assertEquals("two", read(new java.io.File(one, "ProgramData/Emu/save.bin")));
+
+        java.util.HashMap<Integer, java.io.File> empty = new java.util.HashMap<>();
+        java.io.File nothing = new java.io.File(root, "out/none.zip");
+        assertEquals(0, SaveBackup.write(empty, nothing).files);
+        assertTrue(!nothing.exists() && !new java.io.File(nothing.getPath()+".part").exists());
+
+        java.io.File evil = new java.io.File(root, "evil.zip");
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(evil))) {
+            for (String name : new String[]{"1/users/xuser/Documents/../../../../x", "../x", "1/windows/x", "x/users/xuser/Documents/x"}) {
+                out.putNextEntry(new java.util.zip.ZipEntry(name));
+                out.write(1);
+            }
+        }
+        assertEquals(0, SaveBackup.restore(evil, drives, one));
+    }
 }

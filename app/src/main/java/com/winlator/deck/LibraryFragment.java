@@ -66,6 +66,9 @@ public class LibraryFragment extends Fragment {
     private View emptyView;
     private TextView countView;
     private EditText searchView;
+    /** Path of the game with the living frame. A second tap starts it. */
+    private String selected;
+    private int effect;
 
     @Nullable
     @Override
@@ -78,6 +81,7 @@ public class LibraryFragment extends Fragment {
         FrameLayout content = new FrameLayout(activity);
         grid = new RecyclerView(activity);
         grid.setClipToPadding(false);
+        grid.setClipChildren(false);
         int padding = DeckUi.dp(activity, 10);
         grid.setPadding(padding, 0, padding, DeckUi.dp(activity, 24));
         grid.setLayoutManager(new GridLayoutManager(activity, spanCount()));
@@ -94,7 +98,15 @@ public class LibraryFragment extends Fragment {
         super.onResume();
         ActionBar actionBar = activity.getSupportActionBar();
         if (actionBar != null) actionBar.setTitle(R.string.app_name);
+        effect = CoverEffect.getChoice(activity);
         refresh();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        // A game about to start needs the memory more.
+        CoverEffect.release();
     }
 
     @Override
@@ -257,6 +269,23 @@ public class LibraryFragment extends Fragment {
         activity.startActivity(intent);
     }
 
+    private boolean isSelected(Shortcut game) {
+        return effect != FramePainter.NONE && game.file.getPath().equals(selected);
+    }
+
+    private void tap(Shortcut game) {
+        if (effect == FramePainter.NONE || isSelected(game)) {
+            play(game);
+            return;
+        }
+        selected = game.file.getPath();
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            GameHolder holder = (GameHolder)grid.getChildViewHolder(grid.getChildAt(i));
+            int position = holder.getBindingAdapterPosition();
+            if (position >= 0 && position < visible.size()) holder.showSelection(visible.get(position));
+        }
+    }
+
     private void showSettings(Shortcut game) {
         // Reload from disk: the editor or another dialog may have changed the file.
         Shortcut fresh = new Shortcut(game.container, game.file);
@@ -283,13 +312,26 @@ public class LibraryFragment extends Fragment {
         final TextView title;
         final TextView detail;
         final TextView menu;
+        final CoverEffect frame;
 
-        GameHolder(CoverView card, ImageView image, TextView title, TextView detail, TextView menu) {
+        GameHolder(CoverView card, ImageView image, TextView title, TextView detail, TextView menu, CoverEffect frame) {
             super(card);
             this.image = image;
             this.title = title;
             this.detail = detail;
             this.menu = menu;
+            this.frame = frame;
+        }
+
+        void showSelection(Shortcut game) {
+            boolean on = isSelected(game);
+            int fps = GameStore.getFpsLimit(game);
+            String size = game.getExtra("screenSize", game.container.getScreenSize()).replace("x", "×");
+            detail.setText(on ? activity.getString(R.string.deck_tap_again) : fps > 0 ? size+" · "+fps+" FPS" : size);
+            frame.show(on ? effect : FramePainter.NONE);
+            // Above its neighbours, so that they do not cut the flames.
+            itemView.setTranslationZ(on ? DeckUi.dp(activity, 4) : 0);
+            itemView.setSelected(on);
         }
     }
 
@@ -353,7 +395,11 @@ public class LibraryFragment extends Fragment {
                 else if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) highlight(view, view.isFocused());
                 return false;
             });
-            return new GameHolder(card, image, title, detail, menu);
+            CoverEffect frame = new CoverEffect(activity, 15);
+            frame.setVisibility(View.GONE);
+            card.setClipChildren(false);
+            card.addView(frame, CoverEffect.around(activity));
+            return new GameHolder(card, image, title, detail, menu, frame);
         }
 
         private void highlight(View card, boolean on) {
@@ -365,11 +411,9 @@ public class LibraryFragment extends Fragment {
         public void onBindViewHolder(@NonNull GameHolder holder, int position) {
             Shortcut game = visible.get(position);
             holder.title.setText(game.name);
-            int fps = GameStore.getFpsLimit(game);
-            String size = game.getExtra("screenSize", game.container.getScreenSize()).replace("x", "×");
-            holder.detail.setText(fps > 0 ? size+" · "+fps+" FPS" : size);
+            holder.showSelection(game);
             holder.itemView.setContentDescription(activity.getString(R.string.deck_play)+" "+game.name);
-            holder.itemView.setOnClickListener((v) -> play(game));
+            holder.itemView.setOnClickListener((v) -> tap(game));
             holder.itemView.setOnLongClickListener((v) -> {
                 showSettings(game);
                 return true;

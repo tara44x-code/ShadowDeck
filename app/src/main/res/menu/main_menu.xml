@@ -3,6 +3,8 @@
     <group android:checkableBehavior="single">
         <item android:icon="@drawable/icon_gamepad" android:id="@+id/menu_item_library" android:title="@string/deck_library" />
         <item android:icon="@drawable/icon_install" android:id="@+id/menu_item_runtimes" android:title="@string/deck_runtimes" />
+        <item android:icon="@drawable/icon_screen_effect" android:id="@+id/menu_item_appearance" android:title="@string/deck_appearance" />
+        <item android:icon="@drawable/icon_duplicate" android:id="@+id/menu_item_saves" android:title="@string/deck_saves" />
         <item android:icon="@drawable/icon_input_controls" android:id="@+id/menu_item_input_controls" android:title="@string/input_controls" />
         <item android:icon="@drawable/icon_container" android:id="@+id/menu_item_containers" android:title="@string/containers" />
         <item android:icon="@drawable/icon_settings" android:id="@+id/menu_item_settings" android:title="@string/settings" />

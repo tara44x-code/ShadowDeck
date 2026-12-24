@@ -69,6 +69,7 @@ import com.winlator.deck.GameStore;
 import com.winlator.deck.GyroController;
 import com.winlator.deck.GyroSettings;
 import com.winlator.deck.PerfMeter;
+import com.winlator.deck.PointerShapes;
 import com.winlator.deck.DirectX;
 import com.winlator.deck.GameFixes;
 import com.winlator.deck.QuickPanel;
@@ -538,9 +539,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         String desktopTheme = container.getDesktopTheme();
-        if (!(desktopTheme+","+xServer.screenInfo).equals(container.getExtra("desktopTheme"))) {
+        String appliedTheme = desktopTheme+","+xServer.screenInfo+","+WineThemeManager.REVISION;
+        if (!appliedTheme.equals(container.getExtra("desktopTheme"))) {
             WineThemeManager.apply(this, new WineThemeManager.ThemeInfo(desktopTheme), xServer.screenInfo);
-            container.putExtra("desktopTheme", desktopTheme+","+xServer.screenInfo);
+            container.putExtra("desktopTheme", appliedTheme);
             containerDataChanged = true;
         }
 
@@ -664,7 +666,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         xServerView = new XServerView(this, xServer);
         final GLRenderer renderer = xServerView.getRenderer();
         renderer.setCursorVisible(false);
-        renderer.setCursorColor(preferences.getInt("cursor_color", 0xffffff));
+        renderer.setCursorColor(PointerShapes.color(PointerShapes.getStyle(this), preferences.getInt("cursor_color", 0xffffff)));
+        renderer.setPointerShapes(PointerShapes.load(this));
         renderer.setCursorScale(preferences.getFloat("cursor_scale", 1.0f));
         renderer.setForceWindowsFullscreen(shortcut != null && shortcut.getExtra("forceFullscreen", "0").equals("1"));
 
@@ -924,7 +927,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private void updateCursorVisibility() {
         ControlsProfile profile = inputControlsView.getProfile();
-        xServerView.getRenderer().setCursorVisible(profile == null || profile.isCursorVisible());
+        xServerView.getRenderer().setCursorVisible(profile == null || profile.isCursorVisible() || uiTest);
     }
 
     private void extractGraphicsDriverFiles() {

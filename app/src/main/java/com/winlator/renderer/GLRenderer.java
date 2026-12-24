@@ -16,6 +16,7 @@ import com.winlator.core.GPUHelper;
 import com.winlator.core.ImageUtils;
 import com.winlator.math.Mathf;
 import com.winlator.math.XForm;
+import com.winlator.deck.PointerShapes;
 import com.winlator.renderer.material.CursorMaterial;
 import com.winlator.renderer.material.ScreenMaterial;
 import com.winlator.renderer.material.WindowMaterial;
@@ -57,6 +58,7 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     protected boolean viewportNeedsUpdate = true;
     private boolean cursorVisible = true;
     private float cursorScale = 1.0f;
+    private PointerShapes pointerShapes;
     private int cursorBackColor = 0xffffff;
     private int cursorForeColor = 0x000000;
     private boolean screenOffsetYRelativeToCursor = false;
@@ -194,11 +196,20 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     }
 
     private void renderCursorDrawable(Drawable drawable, int x, int y) {
+        renderCursorDrawable(drawable, x, y, drawable.width * cursorScale, drawable.height * cursorScale);
+    }
+
+    private void renderPointerShape(int shape, int x, int y) {
+        float size = PointerShapes.SIZE * cursorScale;
+        renderCursorDrawable(pointerShapes.picture(shape), x - PointerShapes.spotX(shape) * cursorScale, y - PointerShapes.spotY(shape) * cursorScale, size, size);
+    }
+
+    private void renderCursorDrawable(Drawable drawable, float x, float y, float width, float height) {
         synchronized (drawable.renderLock) {
             Texture texture = drawable.getTexture();
             texture.updateFromDrawable();
 
-            XForm.set(tmpXForm1, x, y, drawable.width * cursorScale, drawable.height * cursorScale);
+            XForm.set(tmpXForm1, x, y, width, height);
             XForm.multiply(tmpXForm1, tmpXForm1, tmpXForm2);
 
             cursorMaterial.setUniformColor(cursorMaterial.uniforms.backColor, cursorBackColor);
@@ -269,8 +280,11 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
             short y = xServer.pointer.getClampedY();
 
             if (cursor != null) {
-                if (cursor.isVisible()) renderCursorDrawable(cursor.cursorImage, x - cursor.hotSpotX, y - cursor.hotSpotY);
+                int shape = pointerShapes != null && cursor.isVisible() ? pointerShapes.shapeOf(cursor) : Cursor.SHAPE_OWN;
+                if (shape >= 0) renderPointerShape(shape, x, y);
+                else if (cursor.isVisible()) renderCursorDrawable(cursor.cursorImage, x - cursor.hotSpotX, y - cursor.hotSpotY);
             }
+            else if (pointerShapes != null) renderPointerShape(0, x, y);
             else renderCursorDrawable(rootCursorDrawable, x, y);
         }
 
@@ -361,6 +375,11 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
     public boolean isCursorVisible() {
         return cursorVisible;
+    }
+
+    /** Set before the first frame; null draws what Wine sends. */
+    public void setPointerShapes(PointerShapes pointerShapes) {
+        this.pointerShapes = pointerShapes;
     }
 
     public float getCursorScale() {

@@ -80,7 +80,8 @@ static BOOL CALLBACK pickWindow(HWND window, LPARAM param) {
     WINDOWPLACEMENT place = { sizeof(place) };
     DWORD pid;
     GetWindowThreadProcessId(window, &pid);
-    if (pid != search->pid || !IsWindowVisible(window) || !GetWindowPlacement(window, &place)) return TRUE;
+    /* Not IsWindowVisible: the app hides the desktop itself, which makes every window on it count as invisible. */
+    if (pid != search->pid || !(GetWindowLongW(window, GWL_STYLE) & WS_VISIBLE) || !GetWindowPlacement(window, &place)) return TRUE;
     RECT *rect = &place.rcNormalPosition;
     LONG area = (rect->right - rect->left) * (rect->bottom - rect->top);
     if (area > search->area) { search->area = area; search->window = window; }

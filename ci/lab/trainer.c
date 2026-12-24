@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 static DWORD find(const char *n) { PROCESSENTRY32 e = { sizeof e }; HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0); DWORD p = 0; for (BOOL k = Process32First(s, &e); k; k = Process32Next(s, &e)) if (!lstrcmpiA(e.szExeFile, n)) p = e.th32ProcessID; return p; }
-static BOOL CALLBACK list(HWND w, LPARAM x) { char t[64] = "", c[64] = ""; DWORD p = 0; RECT r; GetWindowRect(w, &r); GetWindowTextA(w, t, 64); GetClassNameA(w, c, 64); GetWindowThreadProcessId(w, &p); if (IsWindowVisible(w)) printf("  window pid %lx '%s' %s %ldx%ld%s\n", p, t, c, r.right - r.left, r.bottom - r.top, IsIconic(w) ? " minimised" : ""); return TRUE; }
+static BOOL CALLBACK list(HWND w, LPARAM x) { char t[64] = "", c[64] = ""; DWORD p = 0; RECT r; GetWindowRect(w, &r); GetWindowTextA(w, t, 64); GetClassNameA(w, c, 64); GetWindowThreadProcessId(w, &p); if (GetWindowLongA(w, GWL_STYLE) & WS_VISIBLE) printf("  window pid %lx '%s' %s %ldx%ld%s\n", p, t, c, r.right - r.left, r.bottom - r.top, IsIconic(w) ? " minimised" : ""); return TRUE; }
 int main(int argc, char **argv) {
     freopen("C:\\trainer.txt", "w", stdout);
     HWND w = CreateWindowExA(0, "STATIC", "Lab Trainer", WS_OVERLAPPEDWINDOW, 100, 100, 400, 300, 0, 0, 0, 0);

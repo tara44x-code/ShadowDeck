@@ -18,6 +18,7 @@ int main(void) {
     RegisterClassA(&c);
     printf("address %p\n", damage);
     HWND w = CreateWindowExA(0, "LabGame", "Lab Game", WS_POPUP | WS_VISIBLE, 0, 0, 1152, 720, 0, 0, c.hInstance, 0);
+    printf("game: window %p error %lu\n", w, GetLastError());
     SetForegroundWindow(w);
     HANDLE m = CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, 4096, "sdgame");
     *(ULONG_PTR*)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, 0) = (ULONG_PTR)damage;

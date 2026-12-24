@@ -8,6 +8,7 @@ static BOOL CALLBACK list(HWND w, LPARAM x) { char t[64] = "", c[64] = ""; DWORD
 int main(int argc, char **argv) {
     freopen("C:\\trainer.txt", "w", stdout);
     HWND w = CreateWindowExA(0, "STATIC", "Lab Trainer", WS_OVERLAPPEDWINDOW, 100, 100, 400, 300, 0, 0, 0, 0);
+    printf("trainer: window %p error %lu\n", w, GetLastError());
     ShowWindow(w, SW_SHOW); SetForegroundWindow(w);
     { char d[64] = ""; GetUserObjectInformationA(GetThreadDesktop(GetCurrentThreadId()), UOI_NAME, d, 64, 0); printf("trainer: window up on %s, pid %lx\n", d, GetCurrentProcessId()); EnumWindows(list, 0); } fflush(stdout);
     HANDLE m = OpenFileMappingA(FILE_MAP_ALL_ACCESS, 0, "sdgame"); char *at = m ? *(char**)MapViewOfFile(m, FILE_MAP_ALL_ACCESS, 0, 0, 0) : 0;

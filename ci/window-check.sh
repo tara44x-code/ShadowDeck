@@ -5,7 +5,7 @@ set -uo pipefail
 export WINEPREFIX=/tmp/windowtest WINEDEBUG=-all DISPLAY=:7 WINEDLLOVERRIDES='mscoree,mshtml='
 D=$WINEPREFIX/drive_c
 Xvfb :7 -screen 0 1152x720x24 -ac >/dev/null 2>&1 & sleep 2
-wineboot -i >/dev/null 2>&1; wineserver -w
+which wine wineboot wineserver; wine --version; WINEDEBUG=err+all timeout 120 wine wineboot -i 2>&1 | tail -5; wineserver -w; ls $WINEPREFIX
 for f in fullscreen trainer; do x86_64-w64-mingw32-gcc -O1 -static -s ci/lab/$f.c -o "$D/$f.exe" || exit 1; done
 mkdir -p "$D/ShadowDeck" "$D/ترينر"; mv "$D/trainer.exe" "$D/ترينر/"
 bash tools/sdsync/build.sh "$D/ShadowDeck/sdsync.exe" || exit 1

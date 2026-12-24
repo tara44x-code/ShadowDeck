@@ -1,7 +1,7 @@
 /* Stand-in for a full screen Direct3D 9 game: 44 MB of code, and it minimises itself when it loses the focus. */
 #include <windows.h>
 #include <stdio.h>
-__asm__(".section .text\n.balign 4096\n.fill 44000000,1,0xcc\n");
+__asm__(".section .text\n.balign 4096\n.fill 44000000,1,0xcc\n.balign 4096\n");
 __attribute__((noinline,noclone,aligned(4096),section(".text"))) int damage(volatile int *hp) { *hp -= 1; return 1111; }
 static int (*volatile hit)(volatile int *) = damage;
 static LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {

@@ -25,4 +25,11 @@ fail() { echo "Trainer window test failed: $*"; exit 1; }
 grep -q '^game brought back\|^game stayed' /tmp/s.txt || fail "the game did not come back"
 tr -d '\r' < /tmp/t1.txt | grep '^trainer: \(in front\|behind\)' | tail -1 | grep -q 'in front' || fail "switching to the trainer"
 grep -q 'game: end, IN FRONT' /tmp/g.txt || fail "switching to the game"
+# A trainer that ends at once has to be reported as such.
+wineserver -k; wineserver -w; rm -f "$D/ShadowDeck/sdsync.exe.log"
+printf 'C:\\ShadowDeck\\quit.exe\nC:\\' > "$D/ShadowDeck/trainer.txt"
+echo 'int main(void){return 7;}' > /tmp/quit.c; x86_64-w64-mingw32-gcc -static /tmp/quit.c -o "$D/ShadowDeck/quit.exe"
+inside 'C:\fullscreen.exe'; sleep 6; inside 'C:\ShadowDeck\sdsync.exe' '"fullscreen.exe"'; sleep 14
+tr -d '\r' < "$D/ShadowDeck/sdsync.exe.log" | grep 'closed by itself, code 7' || { cat "$D/ShadowDeck/sdsync.exe.log"; fail "a trainer that quits is not noticed"; }
+wineserver -k
 echo "Trainer window test passed"

@@ -167,7 +167,15 @@
     <string name="deck_trainer_key_arrived">%1$s: the change reached the game</string>
     <string name="deck_trainer_key_lost">%1$s: the change did not reach the game</string>
     <string name="deck_trainer_key_nothing">%1$s: the trainer did not change the game\'s code</string>
-    <string name="deck_tomb_raider">Tomb Raider graphics</string>
-    <string name="deck_dx9">DirectX 9, steadier</string>
-    <string name="deck_tomb_raider_hint">DirectX 9 uses less memory. DirectX 11 looks better but may close by itself.</string>
+    <string name="deck_dx">DirectX version</string>
+    <string name="deck_dx_auto">Automatic</string>
+    <string name="deck_dx_hint">Automatic leaves it to the game. Try another version when the game closes, shows wrong graphics or runs slowly.</string>
+    <string name="deck_dx_hint_tomb_raider">Automatic means DirectX 9 here, which is steadier. DirectX 11 looks better but may close by itself.</string>
+    <string name="deck_dx_reading">Looking at what the game supports…</string>
+    <string name="deck_dx_unknown">What this game supports could not be read.</string>
+    <string name="deck_dx_supported">This game knows DirectX: %1$s</string>
+    <string name="deck_dx_missing">This game has no DirectX %1$d.</string>
+    <string name="deck_trainer_closed">The trainer closed by itself before showing a window.</string>
+    <string name="deck_trainer_no_start">Windows could not start this trainer.</string>
+    <string name="deck_trainer_no_game">The game was not found. Start the trainer from inside the game.</string>
 </resources>

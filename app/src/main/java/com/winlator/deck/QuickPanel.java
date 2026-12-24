@@ -269,6 +269,8 @@ public class QuickPanel {
             content.addView(name, DeckUi.fill(context, 0));
             int patches = TrainerStore.countPatches(TrainerStore.syncLog(shortcut.container));
             if (trainerStarted && patches >= 0) content.addView(DeckUi.text(context, context.getString(R.string.deck_trainer_patches, patches), 13, patches > 0 ? DeckUi.NEON : DeckUi.TEXT_DIM, false), DeckUi.fill(context, 4));
+            String trouble = trainerStarted ? TrainerStore.describeTrouble(context, shortcut.container) : null;
+            if (trouble != null) content.addView(DeckUi.text(context, trouble, 13, DeckUi.DANGER, false), DeckUi.fill(context, 4));
             String last = trainerStarted ? TrainerStore.describeLastKey(context, shortcut.container) : null;
             if (last != null) content.addView(DeckUi.text(context, last, 13, DeckUi.TEXT, false), DeckUi.fill(context, 4));
             content.addView(DeckUi.button(context, context.getString(R.string.deck_trainer_start), true, () -> {

@@ -1,7 +1,7 @@
 """Prints small contact sheets of the screenshots as base64, so they can be reviewed from the log alone."""
 import base64, glob, io, os
 from PIL import Image
-files = [f for f in sorted(glob.glob('shots/*.png')) if os.path.basename(f)[:4] == 'skin' or os.path.basename(f)[:2] in ('26', '34', '40') or 'FAIL' in f or 'CRASH' in f]
+files = [f for f in sorted(glob.glob('shots/*.png')) if os.path.basename(f)[:3] == 'dx-' or os.path.basename(f)[:2] in ('26', '34', '40') or 'FAIL' in f or 'CRASH' in f]
 for start in range(0, len(files), 6):
     group = files[start:start + 6]
     sheet = Image.new('RGB', (1608, 504 * ((len(group) + 1) // 2)))

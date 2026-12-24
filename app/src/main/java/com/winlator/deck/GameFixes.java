@@ -18,7 +18,7 @@ public abstract class GameFixes {
 
     /** DirectX 9 takes much less of the 4 GB a 32-bit game can address, and leaves out TressFX and tessellation. */
     public static boolean usesDirectX9(Shortcut shortcut) {
-        return isTombRaider(shortcut.path) && !shortcut.getExtra("tombRaiderDx").equals("11");
+        return isTombRaider(shortcut.path) && DirectX.getChoice(shortcut) != 11;
     }
 
     public static String box64Preset(Shortcut shortcut) {

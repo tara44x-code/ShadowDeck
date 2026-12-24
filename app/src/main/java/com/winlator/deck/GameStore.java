@@ -279,7 +279,7 @@ public abstract class GameStore {
     public static void resetSettings(Context context, Shortcut shortcut) {
         for (String key : new String[]{"execArgs", "graphicsDriver", "graphicsDriverConfig", "dxwrapper", "dxwrapperConfig", "audioDriver",
                 "audioDriverConfig", "wincomponents", "envVars", "box64Preset", "dinputMapperType", "stretch", "recordLog", "keepTouchControls",
-                "gyroMode", "gyroTarget", "gyroAimButton", "gyroSensX", "gyroSensY", "gyroSmooth", "gyroDeadZone", "gyroInvertX", "gyroInvertY", "trainerAuto"}) shortcut.putExtra(key, null);
+                "gyroMode", "gyroTarget", "gyroAimButton", "gyroSensX", "gyroSensY", "gyroSmooth", "gyroDeadZone", "gyroInvertX", "gyroInvertY", "trainerAuto", "directx", "tombRaiderDx"}) shortcut.putExtra(key, null);
         applyMode(context, shortcut, Mode.BALANCED);
         shortcut.putExtra("controlsProfile", VIRTUAL_GAMEPAD_PROFILE);
         shortcut.putExtra("forceFullscreen", "1");

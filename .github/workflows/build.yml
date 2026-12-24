@@ -59,6 +59,15 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 wine64 wine xvfb xdotool >/dev/null
       - run: bash ci/window-check.sh
 
+  protected-trainer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-mcs mono-runtime libmono-cecil-cil libmono-cecil-private-cil libmono-system-core4.0-cil >/dev/null
+      - run: bash ci/netflow-check.sh
+
   emulator:
     needs: build
     runs-on: ubuntu-24.04
@@ -98,7 +107,7 @@ jobs:
   # A tag becomes a public download only after every check above has passed.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, wine-arm64, trainer-window, emulator]
+    needs: [build, wine-arm64, trainer-window, protected-trainer, emulator]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

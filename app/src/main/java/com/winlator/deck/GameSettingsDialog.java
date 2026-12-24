@@ -39,6 +39,7 @@ public class GameSettingsDialog extends DeckDialog {
 
         performance();
         picture();
+        directX();
         controls();
         gyro();
         trainer();
@@ -122,6 +123,43 @@ public class GameSettingsDialog extends DeckDialog {
             selected = 0;
         }
         section(R.string.deck_hud, 0, DeckUi.chips(context, hud, selected, (index) -> put("hudMode", String.valueOf(index))));
+    }
+
+    private void directX() {
+        boolean tombRaider = GameFixes.isTombRaider(shortcut.path);
+        String[] names = {context.getString(R.string.deck_dx_auto), "DirectX 9", "DirectX 11", "DirectX 12"};
+        android.widget.LinearLayout content = DeckUi.column(context);
+        android.widget.TextView support = DeckUi.text(context, context.getString(R.string.deck_dx_reading), 13, DeckUi.TEXT_DIM, false);
+        java.util.TreeSet<Integer> known = new java.util.TreeSet<>();
+        ViewGroup[] chips = new ViewGroup[1];
+        chips[0] = (ViewGroup)DeckUi.chips(context, names, directXIndex(), (index) -> {
+            int version = index == 0 ? 0 : DirectX.VERSIONS[index - 1];
+            if (version != 0 && !known.isEmpty() && !known.contains(version)) {
+                AppUtils.showToast(context, context.getString(R.string.deck_dx_missing, version));
+                DeckUi.selectChip(chips[0], directXIndex());
+                return;
+            }
+            DirectX.setChoice(shortcut, version);
+        });
+        content.addView(chips[0], DeckUi.fill(context, 0));
+        content.addView(support, DeckUi.fill(context, 6));
+        section(R.string.deck_dx, tombRaider ? R.string.deck_dx_hint_tomb_raider : R.string.deck_dx_hint, content);
+
+        new Thread(() -> {
+            java.util.TreeSet<Integer> found = DirectX.supported(shortcut);
+            activity.runOnUiThread(() -> {
+                known.addAll(found);
+                StringBuilder list = new StringBuilder();
+                for (int version : found) list.append(list.length() > 0 ? ", " : "").append(version);
+                support.setText(found.isEmpty() ? context.getString(R.string.deck_dx_unknown) : context.getString(R.string.deck_dx_supported, list));
+            });
+        }).start();
+    }
+
+    private int directXIndex() {
+        int choice = DirectX.getChoice(shortcut);
+        for (int i = 0; i < DirectX.VERSIONS.length; i++) if (DirectX.VERSIONS[i] == choice) return i + 1;
+        return 0;
     }
 
     private void controls() {
@@ -233,11 +271,6 @@ public class GameSettingsDialog extends DeckDialog {
     private void troubleshooting() {
         String[] presets = {context.getString(R.string.deck_box64_fast), context.getString(R.string.deck_box64_middle), context.getString(R.string.deck_box64_stable)};
         String[] ids = {Box64Preset.PERFORMANCE, Box64Preset.INTERMEDIATE, Box64Preset.STABILITY};
-        if (GameFixes.isTombRaider(shortcut.path)) {
-            String[] versions = {context.getString(R.string.deck_dx9), "DirectX 11"};
-            section(R.string.deck_tomb_raider, R.string.deck_tomb_raider_hint, DeckUi.chips(context, versions, GameFixes.usesDirectX9(shortcut) ? 0 : 1, (index) -> put("tombRaiderDx", index == 1 ? "11" : null)));
-        }
-
         String current = GameFixes.box64Preset(shortcut);
         int selected = -1;
         for (int i = 0; i < ids.length; i++) if (ids[i].equals(current)) selected = i;

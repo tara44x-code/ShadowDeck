@@ -108,6 +108,42 @@ public class DeckTest {
     }
 
     @Test
+    public void directXNamesAreFound() {
+        java.util.TreeSet<Integer> found = new java.util.TreeSet<>();
+        byte[] plain = "xx D3D11.dll d3dx9_43.dll d3dcompiler_47.dll d3d9on12".getBytes();
+        DirectX.searchNames(plain, plain.length, found);
+        assertEquals("[11]", found.toString());
+        byte[] wide = "  d3d12.dll d3d9.dll".getBytes(java.nio.charset.StandardCharsets.UTF_16LE);
+        DirectX.searchNames(wide, wide.length, found);
+        assertEquals("[9, 11, 12]", found.toString());
+    }
+
+    @Test
+    public void directXIsAskedForPerEngine() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("dx").toFile();
+        java.io.File unity = new java.io.File(dir, "Unity/Game.exe"), unreal = new java.io.File(dir, "Unreal/Game/Binaries/Win64/Game-Win64-Shipping.exe"), other = new java.io.File(dir, "Other/Game.exe");
+        new java.io.File(unity.getParentFile(), "Game_Data").mkdirs();
+        unreal.getParentFile().mkdirs();
+        other.getParentFile().mkdirs();
+        assertEquals(" -force-d3d11", DirectX.arguments(unity, 11));
+        assertEquals(" -dx12", DirectX.arguments(unreal, 12));
+        assertEquals("", DirectX.arguments(other, 11));
+        assertEquals("d3d12,d3d12core=d", DirectX.hidden(other, 11));
+        assertEquals("", DirectX.hidden(other, 12));
+
+        java.io.File ini = new java.io.File(other.getParentFile(), "re2_config.ini");
+        java.nio.file.Files.write(ini.toPath(), "[Render]\r\nCapability=DirectX12\r\nTargetPlatform=DirectX12\r\nHDRMode=false\r\n".getBytes());
+        DirectX.setResidentEvilConfig(other.getParentFile(), 11);
+        assertEquals("[Render]\r\nCapability=DirectX11\r\nTargetPlatform=DirectX11\r\nHDRMode=false\r\n", new String(java.nio.file.Files.readAllBytes(ini.toPath())));
+    }
+
+    @Test
+    public void netFlowLeavesOtherFilesAlone() {
+        assertEquals(null, NetFlow.straighten(new byte[0]));
+        assertEquals(null, NetFlow.straighten(new byte[4096]));
+    }
+
+    @Test
     public void limiterPacing() {
         long frame = 25;
         long last = 0;

@@ -167,7 +167,15 @@
     <string name="deck_trainer_key_arrived">%1$s: وصل التعديل إلى اللعبة</string>
     <string name="deck_trainer_key_lost">%1$s: لم يصل التعديل إلى اللعبة</string>
     <string name="deck_trainer_key_nothing">%1$s: لم يغيّر الترينر كود اللعبة</string>
-    <string name="deck_tomb_raider">رسوميات Tomb Raider</string>
-    <string name="deck_dx9">DirectX 9، أثبت</string>
-    <string name="deck_tomb_raider_hint">يستهلك DirectX 9 ذاكرة أقل. أما DirectX 11 فأجمل وقد يغلق اللعبة وحدها.</string>
+    <string name="deck_dx">إصدار DirectX</string>
+    <string name="deck_dx_auto">تلقائي</string>
+    <string name="deck_dx_hint">التلقائي يترك الاختيار للعبة. جرّب إصدارًا آخر إذا أُغلقت اللعبة أو ظهرت الرسوميات خطأ أو كانت بطيئة.</string>
+    <string name="deck_dx_hint_tomb_raider">التلقائي هنا هو DirectX 9 لأنه أثبت. أما DirectX 11 فأجمل وقد يغلق اللعبة وحدها.</string>
+    <string name="deck_dx_reading">أفحص ما تدعمه اللعبة…</string>
+    <string name="deck_dx_unknown">لم أستطع معرفة ما تدعمه هذه اللعبة.</string>
+    <string name="deck_dx_supported">هذه اللعبة تدعم DirectX:‏ %1$s</string>
+    <string name="deck_dx_missing">هذه اللعبة لا تحتوي DirectX %1$d.</string>
+    <string name="deck_trainer_closed">انغلق الترينر وحده قبل أن تظهر نافذته.</string>
+    <string name="deck_trainer_no_start">تعذّر تشغيل هذا الترينر.</string>
+    <string name="deck_trainer_no_game">لم أجد اللعبة. شغّل الترينر من داخل اللعبة.</string>
 </resources>

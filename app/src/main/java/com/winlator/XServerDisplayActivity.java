@@ -69,6 +69,7 @@ import com.winlator.deck.GameStore;
 import com.winlator.deck.GyroController;
 import com.winlator.deck.GyroSettings;
 import com.winlator.deck.PerfMeter;
+import com.winlator.deck.DirectX;
 import com.winlator.deck.GameFixes;
 import com.winlator.deck.QuickPanel;
 import com.winlator.deck.SessionLog;
@@ -238,6 +239,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 String dinputMapperType = shortcut.getExtra("dinputMapperType");
                 if (!dinputMapperType.isEmpty()) winHandler.gamepadHandler.setDInputMapperType(Byte.parseByte(dinputMapperType));
 
+                // What a trainer did in another game must not end up in this one's log.
+                TrainerStore.clearLog(container);
                 if (shortcut.getExtra("recordLog").equals("1")) {
                     sessionLog = new SessionLog(this, shortcut);
                     ProcessHelper.addDebugCallback(sessionLog);
@@ -590,7 +593,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1");
 
             guestProgramLauncherComponent.setBox64Preset(shortcut != null ? GameFixes.box64Preset(shortcut) : container.getBox64Preset());
-            if (shortcut != null) GameFixes.apply(shortcut);
+            if (shortcut != null) {
+                GameFixes.apply(shortcut);
+                DirectX.apply(shortcut, envVars);
+            }
         }
 
         environment = new XEnvironment(this, rootFS);
@@ -1159,6 +1165,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (shortcut != null) {
             execArgs = shortcut.getExtra("execArgs");
             execArgs = !execArgs.isEmpty() ? " "+execArgs : "";
+            execArgs += DirectX.arguments(shortcut);
 
             if (shortcut.isLinkPath()) {
                 cmdArgs = "\""+shortcut.path+"\""+execArgs;

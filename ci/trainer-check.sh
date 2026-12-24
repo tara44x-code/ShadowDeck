@@ -27,3 +27,10 @@ for x in 32 64; do
   grep -q 'written by the game' "$PREFIX/drive_c/sdsync.exe.log" || { echo "The game did not write its code back"; exit 1; }
 done
 echo "Trainer patches reach translated code"
+
+# Choosing an older DirectX hides the newer libraries.
+x86_64-w64-mingw32-gcc -O1 -static ci/lab/dxload.c -o "$PREFIX/drive_c/dxload.exe" || exit 1
+unset BOX64_DYNAREC_CALLRET
+run "$W" 'C:\dxload.exe' | tr -d '\r' | tee /tmp/dx1.txt
+WINEDLLOVERRIDES='d3d10,d3d10_1,d3d10core,d3d11,d3d12,d3d12core=d' run "$W" 'C:\dxload.exe' | tr -d '\r' | tee /tmp/dx2.txt
+grep -q '9+ 11+ 12+' /tmp/dx1.txt && grep -q '9+ 11- 12-' /tmp/dx2.txt || { echo "DirectX choice has no effect"; exit 1; }

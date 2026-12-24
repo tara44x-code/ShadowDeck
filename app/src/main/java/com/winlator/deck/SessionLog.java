@@ -37,7 +37,7 @@ public class SessionLog implements Callback<String> {
             line("Device: "+Build.MANUFACTURER+" "+Build.MODEL+", Android "+Build.VERSION.RELEASE);
             line("Adreno: "+GPUHelper.getAdrenoModelId(context));
             line("Game: "+shortcut.name+" | "+shortcut.path);
-            for (String key : new String[]{"screenSize", "dxwrapper", "dxwrapperConfig", "graphicsDriver", "graphicsDriverConfig", "box64Preset", "wincomponents", "envVars", "execArgs", "controlsProfile"}) {
+            for (String key : new String[]{"screenSize", "dxwrapper", "dxwrapperConfig", "graphicsDriver", "graphicsDriverConfig", "box64Preset", "wincomponents", "envVars", "execArgs", "directx", "controlsProfile"}) {
                 line(key+": "+shortcut.getExtra(key, "(default)"));
             }
             if (GameFixes.isTombRaider(shortcut.path)) {

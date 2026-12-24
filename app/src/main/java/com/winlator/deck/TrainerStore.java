@@ -13,6 +13,8 @@ import com.winlator.winhandler.WinHandler;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.file.Files;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -81,9 +83,45 @@ public abstract class TrainerStore {
     public static boolean startWithTrainer(Context context, Shortcut shortcut, String trainerPath, WinHandler winHandler) {
         File log = new File(syncDir(shortcut.container), "sdsync.exe.log");
         String program = helper(context, shortcut.container);
-        if (program == null || !FileUtils.writeString(new File(log.getParentFile(), "trainer.txt"), trainerPath)) return false;
+        String folder = trainerPath.substring(0, trainerPath.lastIndexOf('\\'));
+        String start = readableCopy(shortcut, trainerPath);
+        // The folder it lies in comes second: a copy still has to find what belongs to it.
+        if (program == null || !FileUtils.writeString(new File(log.getParentFile(), "trainer.txt"), start+"\n"+(folder.endsWith(":") ? folder+"\\" : folder))) return false;
         winHandler.exec(program, "\""+FileUtils.getName(shortcut.path)+"\"");
         return true;
+    }
+
+    /** Mono cannot read protected .NET trainers as they are, see NetFlow. The original file stays untouched. */
+    private static String readableCopy(Shortcut shortcut, String trainerPath) {
+        File trainer = file(shortcut);
+        if (trainer == null || trainer.length() > 64 << 20 || !isDotNet(trainer)) return trainerPath;
+        File copy = new File(syncDir(shortcut.container), "net/"+trainer.getName());
+        try {
+            byte[] changed = NetFlow.straighten(Files.readAllBytes(trainer.toPath()));
+            if (changed == null) return trainerPath;
+            FileUtils.delete(copy.getParentFile());
+            copy.getParentFile().mkdirs();
+            Files.write(copy.toPath(), changed);
+            // Libraries and settings of its own lie beside it. A game's folder holds far more than that.
+            File[] parts = trainer.getParentFile().listFiles((dir, name) -> name.toLowerCase(Locale.ENGLISH).endsWith(".dll") || name.equalsIgnoreCase(trainer.getName()+".config"));
+            if (parts != null && parts.length <= 8) for (File part : parts) if (part.length() < 32 << 20) Files.copy(part.toPath(), new File(copy.getParentFile(), part.getName()).toPath());
+            return "C:\\ShadowDeck\\net\\"+trainer.getName();
+        }
+        catch (IOException e) {
+            return trainerPath;
+        }
+    }
+
+    /** Why the trainer cannot be seen, or null when it is fine or still starting. */
+    static String describeTrouble(Context context, Container container) {
+        String trouble = null;
+        for (String line : syncLog(container)) {
+            if (line.startsWith("trainer started")) trouble = null;
+            else if (line.startsWith("error trainer closed")) trouble = context.getString(R.string.deck_trainer_closed);
+            else if (line.startsWith("error trainer did not start")) trouble = context.getString(R.string.deck_trainer_no_start);
+            else if (line.startsWith("error game")) trouble = context.getString(R.string.deck_trainer_no_game);
+        }
+        return trouble;
     }
 
     /** A full screen game minimises itself when it loses the focus, and only a real restore brings it back. */

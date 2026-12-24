@@ -432,7 +432,8 @@ public class NetFlow {
             at[order.size()] = length;
             int codeEnd = 12 + length, total = clauses.isEmpty() ? codeEnd : ((codeEnd + 3) & ~3) + 4 + clauses.size() * 24;
             ByteBuffer out = ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN);
-            out.putShort((short)(0x3003 | (flags & 0x10) | (clauses.isEmpty() ? 0 : 8))).putShort((short)maxStack).putInt(length).putInt(locals);
+            // Protectors often leave a stack size behind that no longer fits; a larger one does no harm.
+            out.putShort((short)(0x3003 | (flags & 0x10) | (clauses.isEmpty() ? 0 : 8))).putShort((short)Math.min(0xffff, Math.max(maxStack, 48))).putInt(length).putInt(locals);
             for (int i = 0; i < order.size(); i++) {
                 Block block = order.get(i);
                 out.put(file, code + block.start, block.copyEnd - block.start);

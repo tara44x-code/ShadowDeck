@@ -1,5 +1,6 @@
 """Drives the real APK on an emulator: install, add a game, fetch a cover, open every screen, launch."""
 import os, re, subprocess, sys, time
+from xml.etree import ElementTree
 
 PKG = 'com.shadowdk'
 os.makedirs('shots', exist_ok=True)
@@ -25,10 +26,10 @@ def nodes():
         if '<node' in x: break
         time.sleep(1)
     out = []
-    for m in re.finditer(r'<node [^>]*?>', x):
-        g = lambda k: re.search(k + r'="([^"]*)"', m[0])[1]
-        b = list(map(int, re.findall(r'\d+', g('bounds'))))
-        out.append((g('text'), g('content-desc'), b))
+    try: tree = ElementTree.fromstring(x[x.index('<?xml'):x.rindex('>') + 1])
+    except (ValueError, ElementTree.ParseError): return out  # The dump was cut off; whoever waits asks again.
+    for n in tree.iter('node'):
+        out.append((n.get('text', ''), n.get('content-desc', ''), list(map(int, re.findall(r'\d+', n.get('bounds', '[0,0][0,0]'))))))
     return out
 
 def find(text, exact=True):

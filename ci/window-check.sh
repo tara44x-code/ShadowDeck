@@ -6,11 +6,11 @@ set +e
 for f in fullscreen:i686 trainer:i686; do ${f#*:}-w64-mingw32-gcc -O1 -static -s ci/lab/${f%:*}.c -o "$PREFIX/drive_c/${f%:*}.exe" || exit 1; done
 mkdir -p "$PREFIX/drive_c/ShadowDeck" "$PREFIX/drive_c/ترينر"; cp "$PREFIX/drive_c/trainer.exe" "$PREFIX/drive_c/ترينر/"
 bash tools/sdsync/build.sh "$PREFIX/drive_c/ShadowDeck/sdsync.exe" || exit 1
-Xvfb :0 -screen 0 1152x720x24 -ac >/tmp/xvfb.txt 2>&1 & sleep 2
+Xvfb :0 -screen 0 1152x720x24 -ac -extension MIT-SHM >/tmp/xvfb.txt 2>&1 & sleep 2
 for f in $(find "$ROOT" -name 'libxcb.so*' -type f); do strings $f | grep -i 'x11-unix'; done
 ls -la "$ROOT/tmp" /tmp/.X11-unix
 ln -sfn /tmp/.X11-unix "$ROOT/tmp/.X11-unix"
-export DISPLAY=${LAB_DISPLAY:-:0} WINEDEBUG=err+all,fixme-all
+export DISPLAY=${LAB_DISPLAY:-:0} WINEDEBUG=err+all,fixme-all,+seh
 W="$ROOT/opt/wine/bin/wine"
 printf '%s' 'C:\ترينر\trainer.exe' > "$PREFIX/drive_c/ShadowDeck/trainer.txt"
 rm -f "$PREFIX/drive_c/ShadowDeck/sdsync.exe.log"

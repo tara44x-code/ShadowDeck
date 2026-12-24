@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
 public abstract class Updater {
     private static final String RELEASES_URL = "https://api.github.com/repos/tara44x-code/ShadowDeck/releases?per_page=10";
     private static final String DOWNLOAD_PREFIX = "https://github.com/tara44x-code/ShadowDeck/releases/download/";
-    private static final long DAY = 24 * 60 * 60 * 1000L;
+    private static final long PAUSE = 60 * 60 * 1000L;
 
     static class Release {
         String version;
@@ -46,9 +46,9 @@ public abstract class Updater {
         long size;
     }
 
-    public static void checkDaily(Activity activity) {
+    public static void checkOnStart(Activity activity) {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(activity);
-        if (System.currentTimeMillis() - preferences.getLong("last_update_check", 0) < DAY) return;
+        if (System.currentTimeMillis() - preferences.getLong("last_update_check", 0) < PAUSE) return;
         check(activity, false);
     }
 

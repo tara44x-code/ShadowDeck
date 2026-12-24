@@ -24,6 +24,7 @@ import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.winlator.core.LocaleHelper;
+import com.winlator.deck.ButtonSkins;
 import com.winlator.inputcontrols.Binding;
 import com.winlator.inputcontrols.ControlElement;
 import com.winlator.inputcontrols.ControlsProfile;
@@ -39,6 +40,7 @@ import com.winlator.winhandler.MIDIHandler;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 
 public class ControlsEditorActivity extends AppCompatActivity implements View.OnClickListener {
@@ -173,6 +175,7 @@ public class ControlsEditorActivity extends AppCompatActivity implements View.On
 
         loadTypeSpinner(element, view.findViewById(R.id.SType), updateLayout);
         loadShapeSpinner(element, view.findViewById(R.id.SShape));
+        loadSkinSpinner(element, view.findViewById(R.id.SSkin));
         loadRangeSpinner(element, view.findViewById(R.id.SRange));
         loadNoteSpinner(element, view.findViewById(R.id.SNote));
 
@@ -271,6 +274,24 @@ public class ControlsEditorActivity extends AppCompatActivity implements View.On
                 element.setType(newType);
                 profile.save();
                 callback.run();
+                inputControlsView.invalidate();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+    }
+
+    private void loadSkinSpinner(final ControlElement element, Spinner spinner) {
+        ArrayList<String> names = new ArrayList<>(Arrays.asList(ButtonSkins.names(this)));
+        names.add(0, getString(R.string.deck_skin_same));
+        spinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
+        spinner.setSelection(element.getSkin() + 1, false);
+        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                element.setSkin(position - 1);
+                profile.save();
                 inputControlsView.invalidate();
             }
 

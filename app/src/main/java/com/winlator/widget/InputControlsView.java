@@ -18,6 +18,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import com.winlator.deck.ButtonSkins;
+import com.winlator.deck.SkinPainter;
 import com.winlator.inputcontrols.Binding;
 import com.winlator.inputcontrols.ControlElement;
 import com.winlator.inputcontrols.ControlsProfile;
@@ -60,14 +62,30 @@ public class InputControlsView extends View {
     private Timer mouseMoveTimer;
     private final PointF mouseMoveOffset = new PointF();
     private boolean showTouchscreenControls = true;
+    private final ButtonSkins skins = new ButtonSkins(this);
+    private int skin = SkinPainter.CLASSIC;
 
     public InputControlsView(Context context) {
         super(context);
+        skin = ButtonSkins.getChoice(context);
         setClickable(true);
         setFocusable(true);
         setFocusableInTouchMode(true);
         setBackgroundColor(0x00000000);
         setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    public ButtonSkins getSkins() {
+        return skins;
+    }
+
+    public int getSkin() {
+        return skin;
+    }
+
+    public void setSkin(int skin) {
+        this.skin = skin;
+        invalidate();
     }
 
     public void setEditMode(boolean editMode) {

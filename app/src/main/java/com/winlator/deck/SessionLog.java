@@ -21,6 +21,7 @@ public class SessionLog implements Callback<String> {
     private BufferedWriter writer;
     private int lines = 0;
     private final Container container;
+    private MemoryWatch memoryWatch;
 
     public static File fileFor(Shortcut shortcut) {
         return new File(GameStore.userDir("Logs"), shortcut.name+".log.txt");
@@ -42,6 +43,8 @@ public class SessionLog implements Callback<String> {
             line("Default driver: "+shortcut.container.getGraphicsDriver());
             line("----");
             writer.flush();
+            memoryWatch = new MemoryWatch(context, shortcut.path, this);
+            memoryWatch.start();
         }
         catch (IOException e) {
             writer = null;
@@ -67,7 +70,7 @@ public class SessionLog implements Callback<String> {
         try {
             line(lines++ == MAX_LINES ? "(log truncated)" : text);
             // The app process is killed on exit, so nothing may stay in the buffer for long.
-            if (lines % 20 == 0 || text.contains("err:")) writer.flush();
+            if (lines % 20 == 0 || text.contains("err:") || text.startsWith("memory ")) writer.flush();
         }
         catch (IOException e) {
             writer = null;
@@ -75,6 +78,7 @@ public class SessionLog implements Callback<String> {
     }
 
     public synchronized void close() {
+        if (memoryWatch != null) memoryWatch.interrupt();
         if (writer == null) return;
         try {
             for (String text : TrainerStore.syncLog(container)) line("trainer sync: "+text);

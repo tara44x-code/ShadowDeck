@@ -3,17 +3,23 @@ package com.winlator.inputcontrols;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PointF;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.view.MotionEvent;
 
 import androidx.core.graphics.ColorUtils;
 
 import com.winlator.core.Bitmask;
 import com.winlator.core.CubicBezierInterpolator;
+import com.winlator.deck.ButtonSkins;
+import com.winlator.deck.SkinPainter;
 import com.winlator.math.Mathf;
 import com.winlator.widget.InputControlsView;
 import com.winlator.widget.TouchpadView;
@@ -75,6 +81,8 @@ public class ControlElement {
             return names;
         }
     }
+    private static final Typeface SKIN_FONT = Typeface.create("sans-serif-condensed", Typeface.BOLD);
+    private static final ColorFilter WHITE = new PorterDuffColorFilter(0xffffffff, PorterDuff.Mode.SRC_IN);
     private final InputControlsView inputControlsView;
     private Type type = Type.BUTTON;
     private Shape shape = Shape.CIRCLE;
@@ -96,6 +104,7 @@ public class ControlElement {
     private CubicBezierInterpolator interpolator;
     private Object touchTime;
     private Path[] paths;
+    private int skin = ButtonSkins.SAME_AS_ALL;
 
     public ControlElement(InputControlsView inputControlsView) {
         this.inputControlsView = inputControlsView;
@@ -237,6 +246,15 @@ public class ControlElement {
     public void setScale(float scale) {
         this.scale = scale;
         propertyFlags.set(FLAG_BOUNDING_BOX_NEEDS_UPDATE);
+    }
+
+    /** Its own look, or SAME_AS_ALL. */
+    public int getSkin() {
+        return skin;
+    }
+
+    public void setSkin(int skin) {
+        this.skin = skin;
     }
 
     public float getOpacity() {
@@ -423,7 +441,123 @@ public class ControlElement {
         }
     }
 
+    private boolean drawSkin(Canvas canvas) {
+        int look = skin != ButtonSkins.SAME_AS_ALL ? skin : inputControlsView.getSkin();
+        if (look == SkinPainter.CLASSIC || type == Type.RADIAL_MENU && propertyFlags.isSet(FLAG_VISIBLE)) return false;
+        ButtonSkins skins = inputControlsView.getSkins();
+        Paint paint = inputControlsView.getPaint();
+        Rect box = getBoundingBox();
+        float cx = box.exactCenterX(), cy = box.exactCenterY(), unit = inputControlsView.getSnappingSize() * scale;
+        boolean pressed = propertyFlags.isSet(FLAG_PRESSED);
+        float opacity = inputControlsView.isEditMode() ? Math.max(0.15f, this.opacity) : this.opacity;
+        float strength = ButtonSkins.strength(opacity * inputControlsView.getOverlayOpacity());
+        // Neighbours differ, but a button keeps its picture when it is moved.
+        int seed = 1 + (getBindingAt(0).ordinal() + type.ordinal()) % 3;
+
+        int shape;
+        switch (type) {
+            case D_PAD: shape = SkinPainter.D_PAD; break;
+            case STICK: shape = SkinPainter.STICK; break;
+            case TRACKPAD: shape = SkinPainter.PAD; break;
+            case RANGE_BUTTON: shape = SkinPainter.PLATE; break;
+            case RADIAL_MENU: shape = SkinPainter.CIRCLE; break;
+            default: shape = this.shape == Shape.CIRCLE ? SkinPainter.CIRCLE : SkinPainter.PLATE;
+        }
+        boolean hot = pressed && type != Type.RANGE_BUTTON;
+        if (!skins.draw(canvas, look, shape, cx, cy, box.width(), box.height(), hot, seed, strength)) return false;
+
+        int alpha = Math.min(255, (int)(strength * 280));
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setTypeface(SKIN_FONT);
+        paint.setColor(Color.argb(alpha, 255, 255, 255));
+        float textSize = unit * 2.1f;
+        switch (type) {
+            case BUTTON:
+            case MIDI_KEY:
+                if (iconId > 0) {
+                    paint.setColorFilter(WHITE);
+                    Bitmap icon = inputControlsView.getIcon(iconId);
+                    float half = Math.min(box.width(), box.height()) * 0.31f;
+                    canvas.drawBitmap(icon, null, new RectF(cx - half, cy - half, cx + half, cy + half), paint);
+                    paint.setColorFilter(null);
+                }
+                else drawSkinText(canvas, paint, getDisplayText(), cx, cy, box.width() * 0.70f, textSize);
+                break;
+            case D_PAD: {
+                Path arrows = new Path();
+                for (int i = 0; i < 4; i++) {
+                    float dx = i == 1 ? 1 : i == 3 ? -1 : 0, dy = i == 2 ? 1 : i == 0 ? -1 : 0, far = unit * 5.1f, near = unit * 3.9f, side = unit * 0.8f;
+                    arrows.moveTo(cx + dx * far, cy + dy * far);
+                    arrows.lineTo(cx + dx * near + dy * side, cy + dy * near + dx * side);
+                    arrows.lineTo(cx + dx * near - dy * side, cy + dy * near - dx * side);
+                    arrows.close();
+                }
+                canvas.drawPath(arrows, paint);
+                break;
+            }
+            case STICK: {
+                int size = (int)(unit * 7);
+                skins.draw(canvas, look, SkinPainter.THUMB, currentPosition != null ? currentPosition.x : cx, currentPosition != null ? currentPosition.y : cy, size, size, currentPointerId != -1, seed, strength);
+                break;
+            }
+            case RANGE_BUTTON: {
+                Range range = getRange();
+                float cell = scroller.getElementSize();
+                boolean wide = orientation == 0;
+                float start = (wide ? box.left : box.top) - scroller.getScrollOffset() % cell, end = wide ? box.right : box.bottom, first = wide ? box.left : box.top;
+                byte[] visible = scroller.getRangeIndex();
+                Binding selected = scroller.getBinding();
+                float inset = unit * 0.45f;
+                canvas.save();
+                canvas.clipRect(box.left + inset, box.top + inset, box.right - inset, box.bottom - inset);
+                for (int i = visible[0]; i < visible[1]; i++, start += cell) {
+                    if (start >= end || start + cell <= first) continue;
+                    int index = i % range.max;
+                    float x = wide ? start + cell * 0.5f : cx, y = wide ? cy : start + cell * 0.5f;
+                    if (pressed && selected == getRangeBindingForIndex(range, index)) {
+                        paint.setColor(Color.argb(alpha / 2, 255, 255, 255));
+                        if (wide) canvas.drawRect(start, box.top, start + cell, box.bottom, paint);
+                        else canvas.drawRect(box.left, start, box.right, start + cell, paint);
+                    }
+                    else if (start > first + inset * 2) {
+                        paint.setColor(Color.argb(alpha / 4, 255, 255, 255));
+                        float line = Math.max(1, unit * 0.09f);
+                        if (wide) canvas.drawRect(start - line, box.top + unit * 0.9f, start + line, box.bottom - unit * 0.9f, paint);
+                        else canvas.drawRect(box.left + unit * 0.9f, start - line, box.right - unit * 0.9f, start + line, paint);
+                    }
+                    paint.setColor(Color.argb(alpha, 255, 255, 255));
+                    drawSkinText(canvas, paint, getRangeTextForIndex(range, index), x, y, cell * 0.72f, textSize);
+                }
+                canvas.restore();
+                break;
+            }
+            case RADIAL_MENU:
+                for (int i = 0; i < bindings.length; i++) {
+                    double angle = Math.PI * 2 * i / bindings.length - Math.PI / 2;
+                    canvas.drawCircle(cx + (float)Math.cos(angle) * unit * 1.3f, cy + (float)Math.sin(angle) * unit * 1.3f, unit * 0.36f, paint);
+                }
+                break;
+        }
+        paint.setTypeface(null);
+
+        if (propertyFlags.isSet(FLAG_SELECTED)) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(2, unit * 0.16f));
+            paint.setColor(getHighlightColor());
+            float gap = unit * 0.5f;
+            canvas.drawRoundRect(box.left - gap, box.top - gap, box.right + gap, box.bottom + gap, gap, gap, paint);
+        }
+        return true;
+    }
+
+    private static void drawSkinText(Canvas canvas, Paint paint, String text, float x, float y, float width, float size) {
+        paint.setTextSize(Math.min(getTextSizeForWidth(paint, text, width), size));
+        canvas.drawText(text, x, y - (paint.descent() + paint.ascent()) * 0.5f, paint);
+    }
+
     public void draw(Canvas canvas) {
+        if (drawSkin(canvas)) return;
         int snappingSize = inputControlsView.getSnappingSize();
         Paint paint = inputControlsView.getPaint();
         int lightColor = getLightColor();
@@ -780,6 +914,7 @@ public class ControlElement {
             elementJSONObject.put("bindings", bindingsJSONArray);
             elementJSONObject.put("scale", Float.valueOf(scale));
             if (opacity < 1.0f) elementJSONObject.put("opacity", Float.valueOf(opacity));
+            if (skin != ButtonSkins.SAME_AS_ALL) elementJSONObject.put("skin", skin);
             elementJSONObject.put("x", (float)x / inputControlsView.getMaxWidth());
             elementJSONObject.put("y", (float)y / inputControlsView.getMaxHeight());
             elementJSONObject.put("toggleSwitch", propertyFlags.isSet(FLAG_TOGGLE_SWITCH));

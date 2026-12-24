@@ -113,7 +113,7 @@
     <string name="deck_trainer_remove">Remove</string>
     <string name="deck_trainer_pick">Choose the trainer\'s .exe file</string>
     <string name="deck_trainer_start">Start trainer</string>
-    <string name="deck_trainer_started">Trainer is starting. Switch to it from Active Windows.</string>
+    <string name="deck_trainer_started">Trainer is starting. The game comes back by itself in a few seconds.</string>
     <string name="deck_trainer_missing">The trainer file is gone. Choose it again.</string>
     <string name="deck_trainer_manual">Start by hand</string>
     <string name="deck_trainer_auto">Start with the game</string>
@@ -150,4 +150,14 @@
     <string name="deck_trainer_patches">Changes delivered to the game: %1$d</string>
     <string name="deck_trainer_needs_net">This trainer needs .NET. Install it from Game runtimes first.</string>
     <string name="deck_rt_net">For trainers and launchers written in .NET. Get the x86.msi file.</string>
+    <string name="deck_skin">Button style</string>
+    <string name="deck_skin_classic">Classic</string>
+    <string name="deck_skin_fire">Fire</string>
+    <string name="deck_skin_ice">Ice</string>
+    <string name="deck_skin_fire_ice">Fire and ice</string>
+    <string name="deck_skin_shadow">Shadow plasma</string>
+    <string name="deck_skin_same">Same as all buttons</string>
+    <string name="deck_skin_hint">To give one button its own style, open the controls editor, tap the button, then the gear.</string>
+    <string name="deck_trainer_to_game">Back to game</string>
+    <string name="deck_trainer_to_trainer">Show trainer</string>
 </resources>

@@ -52,6 +52,13 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 >/dev/null
       - run: bash ci/trainer-check.sh
 
+  trainer-window:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 wine64 wine xvfb xdotool >/dev/null
+      - run: bash ci/window-check.sh
+
   emulator:
     needs: build
     runs-on: ubuntu-24.04
@@ -91,7 +98,7 @@ jobs:
   # A tag becomes a public download only after every check above has passed.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, wine-arm64, emulator]
+    needs: [build, wine-arm64, trainer-window, emulator]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

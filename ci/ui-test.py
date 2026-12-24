@@ -89,7 +89,11 @@ for attempt in range(8):
     end = time.time() + 60
     while time.time() < end and not find('Version', exact=False): time.sleep(2)
     if find('Version', exact=False): break
-    time.sleep(60)
+    # An answer that comes late still opens the dialog. Closing the app then would lose it: Old.apk asks once a day.
+    end = time.time() + 60
+    while time.time() < end and not find('Version', exact=False): time.sleep(3)
+    if find('Version', exact=False): break
+    sh('shell', 'pm', 'clear', PKG); sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
 wait('Version', 5, exact=False); shot('00a-update-offer')
 for attempt in range(4):
     tap('Update'); time.sleep(4)

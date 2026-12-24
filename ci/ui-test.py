@@ -18,6 +18,8 @@ def shot(name):
 
 def nodes():
     for _ in range(6):
+        # A failed dump (moving progress ring) must not leave the previous screen behind.
+        sh('shell', 'rm', '-f', '/sdcard/ui.xml', check=False)
         sh('shell', 'uiautomator', 'dump', '/sdcard/ui.xml', check=False)
         x = sh('shell', 'cat', '/sdcard/ui.xml', check=False).decode('utf8', 'ignore')
         if '<node' in x: break
@@ -87,11 +89,9 @@ for attempt in range(8):
     time.sleep(60)
 wait('Version', 5, exact=False); shot('00a-update-offer')
 for attempt in range(4):
-    if find('Update'): tap('Update')
-    end = time.time() + 20
-    while time.time() < end and not find('Cancel'): time.sleep(1)
-    if find('Cancel'): break
-wait('Cancel', 5); shot('00b-update-download')
+    tap('Update'); time.sleep(4)
+    if not find('Later'): break
+shot('00b-update-download')
 end = time.time() + 400
 while time.time() < end:
     texts = [n[0] for n in nodes()]

@@ -15,4 +15,15 @@ for x in 64 32; do
   head -4 "$PREFIX/drive_c/sdsync.exe.log"
   grep -q 'RESULT 40 of 40' /tmp/check.txt || { echo "$x-bit trainer patches were lost"; exit 1; }
 done
+# Like the common trainers: a jump from the middle of the code into the trainer's own memory, rewritten in place.
+export BOX64_DYNAREC_BIGBLOCK=3 BOX64_DYNAREC_FASTNAN=1 BOX64_DYNAREC_FASTROUND=1 BOX64_DYNAREC_FORWARD=512 BOX64_DYNAREC_SAFEFLAGS=1 BOX64_DYNAREC_STRONGMEM=0 BOX64_DYNAREC_WAIT=1 BOX64_DYNAREC_WEAKBARRIER=2 BOX64_DYNAREC_X87DOUBLE=0 BOX64_DYNAREC_CALLRET=1
+for x in 32 64; do
+  a=$([ $x = 64 ] && echo x86_64 || echo i686)
+  for f in hookgame hooktrainer; do $a-w64-mingw32-gcc -O1 -static ci/lab/$f.c -o "$PREFIX/drive_c/$f$x.exe" || exit 1; done
+  rm -f "$PREFIX/drive_c/sdsync.exe.log"
+  ( run "$W" "C:\\hookgame$x.exe" $([ $x = 32 ] && echo rwx) & sleep 1; run "$W" start 'C:\sdsync.exe' hookgame$x.exe & run "$W" "C:\\hooktrainer$x.exe" 24; wait ) 2>&1 | tr -d '\r' | tee /tmp/check.txt
+  head -3 "$PREFIX/drive_c/sdsync.exe.log"
+  grep -q 'RESULT 24 of 24' /tmp/check.txt || { echo "$x-bit trainer hooks were lost"; exit 1; }
+  grep -q 'written by the game' "$PREFIX/drive_c/sdsync.exe.log" || { echo "The game did not write its code back"; exit 1; }
+done
 echo "Trainer patches reach translated code"

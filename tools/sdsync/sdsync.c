@@ -433,7 +433,7 @@ static void applyChanges(HANDLE process, DWORD pid, const char *key, DWORD since
     changedCount = 0;
 }
 
-static void scan(HANDLE process) {
+static DWORD scan(HANDLE process) {
     static DWORD slowest;
     DWORD start = GetTickCount();
     for (int i = 0; i < regionCount; i++) {
@@ -446,6 +446,7 @@ static void scan(HANDLE process) {
     }
     DWORD spent = GetTickCount() - start;
     if (!slowest || spent > slowest * 2) { slowest = max(spent, 1); report("scan takes %u ms", (unsigned)spent); }
+    return spent;
 }
 
 /* Name of a trainer key that went down since the last call, or NULL. */
@@ -478,6 +479,7 @@ static void watch(HANDLE process, DWORD pid) {
     char key[16] = "-";
     int step = steps;
     BOOL answered = TRUE;
+    DWORD pause = direct ? 1000 : 60000;
     while (WaitForSingleObject(process, TICK) == WAIT_TIMEOUT) {
         DWORD now = GetTickCount();
         if (now - minute > 60000) {
@@ -505,8 +507,10 @@ static void watch(HANDLE process, DWORD pid) {
                 while (step < steps && now - pressed >= plan[step]) step++;
                 idle = now;
             }
-            else if (step == steps && now - idle > (direct ? 10000 : 60000)) {
-                scan(process);
+            else if (step == steps && now - idle > pause) {
+                /* Trainers with buttons of their own need no key. Three hundredths of a core at most. */
+                DWORD spent = scan(process);
+                if (direct) pause = min(max(spent * 30, 1000), 15000);
                 idle = GetTickCount();
             }
         }

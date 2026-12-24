@@ -16,6 +16,8 @@ import com.winlator.xserver.XKeycode;
 import com.winlator.xserver.XServer;
 
 import java.util.LinkedHashSet;
+import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 /** Small movable keyboard with only the keys trainers use as hotkeys. */
 public class TrainerPad extends LinearLayout {
@@ -26,15 +28,22 @@ public class TrainerPad extends LinearLayout {
         XKeycode.KEY_KP_MULTIPLY, XKeycode.KEY_KP_DIVIDE};
     private static final XKeycode[] OTHER = {XKeycode.KEY_HOME, XKeycode.KEY_END, XKeycode.KEY_INSERT, XKeycode.KEY_DEL, XKeycode.KEY_PRIOR, XKeycode.KEY_NEXT};
     /** Trainers poll the keyboard, so a key has to stay down longer than one polling interval. */
-    private static final int HOLD_MS = 120;
+    private static final int HOLD_MS = 160;
     private final XServer xServer;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final LinkedHashSet<XKeycode> modifiers = new LinkedHashSet<>();
     private final TextView[] modifierViews = new TextView[3];
+    private final TextView grip;
+    private final Supplier<String> status;
+    /** How many keys have been answered so far: the same key can get the same answer twice. */
+    private final IntSupplier answers;
+    private int checks, answered;
 
-    public TrainerPad(Context context, XServer xServer, Runnable onClose) {
+    public TrainerPad(Context context, XServer xServer, Runnable onClose, Supplier<String> status, IntSupplier answers) {
         super(context);
         this.xServer = xServer;
+        this.status = status;
+        this.answers = answers;
         setOrientation(VERTICAL);
         setClickable(true);
         setBackground(DeckUi.box(context, 0xd9101713, 0xff1f7a30, 14, 1.5f));
@@ -45,7 +54,7 @@ public class TrainerPad extends LinearLayout {
 
         LinearLayout header = new LinearLayout(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView grip = DeckUi.text(context, "⠿  "+context.getString(R.string.deck_trainer_keys), 14, DeckUi.NEON, true);
+        grip = DeckUi.text(context, "⠿  "+context.getString(R.string.deck_trainer_keys), 14, DeckUi.NEON, true);
         grip.setGravity(Gravity.CENTER);
         grip.setMinHeight(DeckUi.dp(context, 36));
         makeDraggable(grip);
@@ -115,7 +124,27 @@ public class TrainerPad extends LinearLayout {
         }
     }
 
+    /** The trainer needs seconds to answer, so say when the game has really received the change. */
+    private void followAnswer() {
+        checks = 0;
+        handler.removeCallbacks(showAnswer);
+        grip.setText(getContext().getString(R.string.deck_trainer_waiting));
+        handler.postDelayed(showAnswer, 1000);
+    }
+
+    private final Runnable showAnswer = new Runnable() {
+        @Override
+        public void run() {
+            String answer = status.get();
+            boolean fresh = answers.getAsInt() > answered;
+            if (fresh || ++checks >= 25) grip.setText(answer != null ? answer : getContext().getString(R.string.deck_trainer_keys));
+            else handler.postDelayed(this, 1000);
+        }
+    };
+
     private void press(XKeycode code) {
+        answered = answers.getAsInt();
+        followAnswer();
         final XKeycode[] held = modifiers.toArray(new XKeycode[0]);
         for (XKeycode modifier : held) xServer.injectKeyPress(modifier);
         xServer.injectKeyPress(code);

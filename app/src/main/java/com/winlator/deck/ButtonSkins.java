@@ -5,7 +5,9 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.LinearLayout;
 
@@ -23,14 +25,50 @@ public class ButtonSkins {
     private static final String PREFERENCE = "button_skin";
     /** Every button follows the general choice unless it has its own. */
     public static final int SAME_AS_ALL = -1;
+    private static final String MOTION = "button_skin_motion";
+    /** One loop takes 1.6 seconds. 15 pictures a second look alive and cost a game next to nothing. */
+    private static final int FRAMES = 24, FRAME_MS = 66;
     private final HashMap<String, Bitmap> pictures = new HashMap<>();
+    private final HashMap<String, Bitmap[]> loops = new HashMap<>();
     private final HashSet<String> pending = new HashSet<>();
-    private final ExecutorService painter = Executors.newFixedThreadPool(3);
+    private static final ExecutorService painter = Executors.newFixedThreadPool(3, (task) -> {
+        Thread thread = new Thread(task, "ButtonPainter");
+        thread.setPriority(Thread.MIN_PRIORITY + 1);
+        return thread;
+    });
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final RectF place = new RectF();
     private final View view;
+    private final Runnable nextFrame;
+    private boolean motion, moved;
 
     public ButtonSkins(View view) {
         this.view = view;
+        nextFrame = view::invalidate;
+        readMotion();
+    }
+
+    /** Called again whenever the choice may have changed. */
+    public void readMotion() {
+        motion = isMoving(view.getContext());
+    }
+
+    public static boolean isMoving(Context context) {
+        return PreferenceManager.getDefaultSharedPreferences(context).getBoolean(MOTION, true);
+    }
+
+    static View motionChips(Context context, Runnable onChange) {
+        return DeckUi.chips(context, GyroSection.strings(context, R.string.deck_skin_moving, R.string.deck_skin_still), isMoving(context) ? 0 : 1, (index) -> {
+            PreferenceManager.getDefaultSharedPreferences(context).edit().putBoolean(MOTION, index == 0).apply();
+            onChange.run();
+        });
+    }
+
+    /** At the end of the view's onDraw: comes back for the next picture only while something on it moves. */
+    public void finishDrawing() {
+        view.removeCallbacks(nextFrame);
+        if (moved) view.postDelayed(nextFrame, FRAME_MS);
+        moved = false;
     }
 
     public static int getChoice(Context context) {
@@ -63,12 +101,24 @@ public class ButtonSkins {
         if (picture == null && pressed) picture = get(skin, shape, width, height, false, seed);
         if (picture == null) return false;
         paint.setAlpha(Math.round(strength * 255));
-        canvas.drawBitmap(picture, centreX - picture.getWidth() * 0.5f, centreY - picture.getHeight() * 0.5f, paint);
+        float left = centreX - picture.getWidth() * 0.5f, top = centreY - picture.getHeight() * 0.5f;
+        canvas.drawBitmap(picture, left, top, paint);
+        if (motion) {
+            moved = true;
+            Bitmap[] loop = getLoop(skin, shape, width, height, seed);
+            if (loop != null) {
+                // Neighbours burn out of step.
+                Bitmap frame = loop[(int)((SystemClock.uptimeMillis() / FRAME_MS + seed * 7 + (int)centreX) % FRAMES)];
+                place.set(left, top, left + frame.getWidth() * 2, top + frame.getHeight() * 2);
+                canvas.drawBitmap(frame, null, place, paint);
+            }
+        }
         return true;
     }
 
     private Bitmap get(int skin, int shape, int width, int height, boolean pressed, int seed) {
-        String key = skin+"/"+shape+"/"+width+"x"+height+"/"+pressed+"/"+seed;
+        final boolean base = motion;
+        String key = skin+"/"+shape+"/"+width+"x"+height+"/"+pressed+"/"+seed+"/"+base;
         synchronized (pictures) {
             Bitmap picture = pictures.get(key);
             if (picture != null || !pending.add(key)) return picture;
@@ -77,9 +127,29 @@ public class ButtonSkins {
         }
         painter.execute(() -> {
             SkinPainter job = new SkinPainter(skin, shape, width, height, pressed, seed);
-            Bitmap picture = Bitmap.createBitmap(job.paint(), job.width, job.height, Bitmap.Config.ARGB_8888);
+            Bitmap picture = Bitmap.createBitmap(base ? job.paintBase() : job.paint(), job.width, job.height, Bitmap.Config.ARGB_8888);
             synchronized (pictures) {
                 pictures.put(key, picture);
+                pending.remove(key);
+            }
+            view.postInvalidate();
+        });
+        return null;
+    }
+
+    private Bitmap[] getLoop(int skin, int shape, int width, int height, int seed) {
+        String key = skin+"/"+shape+"/"+width+"x"+height+"/"+seed;
+        synchronized (pictures) {
+            Bitmap[] loop = loops.get(key);
+            if (loop != null || !pending.add(key)) return loop;
+            if (loops.size() > 48) loops.clear();
+        }
+        painter.execute(() -> {
+            SkinPainter job = new SkinPainter(skin, shape, width, height, false, seed);
+            Bitmap[] loop = new Bitmap[FRAMES];
+            for (int i = 0; i < FRAMES; i++) loop[i] = Bitmap.createBitmap(job.paintFrame(i, FRAMES), SkinPainter.frameSize(job.width), SkinPainter.frameSize(job.height), Bitmap.Config.ARGB_8888);
+            synchronized (pictures) {
+                loops.put(key, loop);
                 pending.remove(key);
             }
             view.postInvalidate();
@@ -96,6 +166,7 @@ public class ButtonSkins {
             setChoice(context, index);
             preview.show(index);
         }), DeckUi.fill(context, 8));
+        column.addView(motionChips(context, () -> preview.show(getChoice(context))), DeckUi.fill(context, 8));
         LinearLayout.LayoutParams params = DeckUi.fill(context, 8);
         params.height = DeckUi.dp(context, 170);
         column.addView(preview, params);
@@ -118,6 +189,7 @@ public class ButtonSkins {
 
         void show(int skin) {
             this.skin = skin;
+            skins.readMotion();
             setVisibility(skin == SkinPainter.CLASSIC ? GONE : VISIBLE);
             invalidate();
         }
@@ -138,6 +210,7 @@ public class ButtonSkins {
                 if (i == 1) skins.draw(canvas, skin, SkinPainter.THUMB, x, y, side * 7 / 12, side * 7 / 12, false, 2, 1);
                 canvas.drawText(labels[i], x, y - (text.descent() + text.ascent()) * 0.5f, text);
             }
+            skins.finishDrawing();
         }
     }
 }

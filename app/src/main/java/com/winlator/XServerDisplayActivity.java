@@ -69,6 +69,7 @@ import com.winlator.deck.GameStore;
 import com.winlator.deck.GyroController;
 import com.winlator.deck.GyroSettings;
 import com.winlator.deck.PerfMeter;
+import com.winlator.deck.GameFixes;
 import com.winlator.deck.QuickPanel;
 import com.winlator.deck.SessionLog;
 import com.winlator.deck.TrainerStore;
@@ -383,6 +384,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (gyroController != null) gyroController.stop();
         if (perfMeter != null) perfMeter.stop();
         if (sessionLog != null) sessionLog.close();
+        if (trainerSynced) TrainerStore.saveReport(shortcut);
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
         ForegroundService.stopSession(this);
@@ -490,6 +492,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     private void exit() {
         if (sessionLog != null) sessionLog.close();
+        if (trainerSynced) TrainerStore.saveReport(shortcut);
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
 
@@ -586,7 +589,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (sessionLog != null) sessionLog.applyEnvVars(envVars);
             if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1");
 
-            guestProgramLauncherComponent.setBox64Preset(shortcut != null ? shortcut.getExtra("box64Preset", container.getBox64Preset()) : container.getBox64Preset());
+            guestProgramLauncherComponent.setBox64Preset(shortcut != null ? GameFixes.box64Preset(shortcut) : container.getBox64Preset());
+            if (shortcut != null) GameFixes.apply(shortcut);
         }
 
         environment = new XEnvironment(this, rootFS);

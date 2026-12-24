@@ -70,7 +70,8 @@ public class QuickPanel {
         root.addView(gyroButton, gyroParams);
         updateGyroButton(new GyroSettings(shortcut));
 
-        trainerPad = new TrainerPad(context, xServer, () -> setTrainerPad(false));
+        trainerPad = new TrainerPad(context, xServer, () -> setTrainerPad(false), () -> TrainerStore.describeLastKey(context, shortcut.container),
+            () -> TrainerStore.countAnswers(TrainerStore.syncLog(shortcut.container)));
         trainerPad.setVisibility(View.GONE);
         root.addView(trainerPad);
     }
@@ -154,6 +155,7 @@ public class QuickPanel {
             ButtonSkins.setChoice(context, index);
             host.setButtonSkin(index);
         }));
+        section(column, R.string.deck_skin_motion, 0, ButtonSkins.motionChips(context, () -> host.setButtonSkin(ButtonSkins.getChoice(context))));
 
         GyroSettings gyroSettings = new GyroSettings(shortcut);
         section(column, R.string.deck_gyro, 0, GyroSection.build(context, gyroSettings, () -> {
@@ -267,6 +269,8 @@ public class QuickPanel {
             content.addView(name, DeckUi.fill(context, 0));
             int patches = TrainerStore.countPatches(TrainerStore.syncLog(shortcut.container));
             if (trainerStarted && patches >= 0) content.addView(DeckUi.text(context, context.getString(R.string.deck_trainer_patches, patches), 13, patches > 0 ? DeckUi.NEON : DeckUi.TEXT_DIM, false), DeckUi.fill(context, 4));
+            String last = trainerStarted ? TrainerStore.describeLastKey(context, shortcut.container) : null;
+            if (last != null) content.addView(DeckUi.text(context, last, 13, DeckUi.TEXT, false), DeckUi.fill(context, 4));
             content.addView(DeckUi.button(context, context.getString(R.string.deck_trainer_start), true, () -> {
                 close();
                 trainerStarted = true;

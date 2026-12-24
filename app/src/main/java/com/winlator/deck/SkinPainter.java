@@ -13,6 +13,8 @@ public class SkinPainter {
     private final boolean pressed;
     private final float halfWidth, halfHeight, unit;
     private final float[] color = new float[3];
+    /** Position in the endless loop, 0..1. */
+    private float phase;
 
     public SkinPainter(int skin, int shape, int elementWidth, int elementHeight, boolean pressed, int seed) {
         this.skin = skin;
@@ -71,6 +73,21 @@ public class SkinPainter {
         return noise(x, y) * 0.53f + noise(x * 2.1f + 7, y * 2.1f + 3) * 0.29f + noise(x * 4.3f + 1, y * 4.3f + 9) * 0.18f;
     }
 
+    /** Noise that repeats every period cells of y, so scrolling through one period makes an endless loop. */
+    private float loop(float x, float y, int period) {
+        int ix = (int)Math.floor(x), iy = (int)Math.floor(y);
+        float fx = x - ix, fy = y - iy;
+        fx = fx * fx * (3 - 2 * fx);
+        fy = fy * fy * (3 - 2 * fy);
+        int top = Math.floorMod(iy, period), low = Math.floorMod(iy + 1, period);
+        float a = hash(ix, top), b = hash(ix + 1, top), c = hash(ix, low), e = hash(ix + 1, low);
+        return a + (b - a) * fx + (c - a) * fy + (a - b - c + e) * fx * fy;
+    }
+
+    private float fbmLoop(float x, float y, int period) {
+        return loop(x, y, period) * 0.53f + loop(x * 2 + 7, y * 2, period * 2) * 0.29f + loop(x * 4 + 1, y * 4, period * 4) * 0.18f;
+    }
+
     /** Distance to the nearest crystal border, with the crystal's own random value and centre in shade. */
     private float crystal(float x, float y, float[] shade) {
         int ix = (int)Math.floor(x), iy = (int)Math.floor(y);
@@ -118,16 +135,16 @@ public class SkinPainter {
     /** Flames stand on everything that faces up, sway as they climb and break into tips; embers cling to the rest. */
     private float flame(float x, float y, float d) {
         float px = x / unit, py = y / unit, best = 0;
-        float bend = fbm(px * 0.16f + 3, py * 0.22f + 11) - 0.5f, ripple = fbm(px * 0.5f, py * 0.42f + 31) - 0.5f;
-        float foot = px + bend * 5.5f + ripple * 2.2f, tongue = noise(foot * 0.36f, 3.7f), small = noise(foot * 0.95f, 8.1f);
-        float reach = 1.3f + 8.2f * tongue * tongue + 2.2f * small * small;
+        float bend = fbmLoop(px * 0.16f + 3, py * 0.22f + phase * 2, 2) - 0.5f, ripple = fbmLoop(px * 0.5f, py * 0.42f + phase * 4, 4) - 0.5f;
+        float foot = px + bend * 5.5f + ripple * 2.2f, tongue = loop(foot * 0.36f, 0.7f + phase * 3, 3), small = loop(foot * 0.95f, 0.1f + phase * 5, 5);
+        float reach = 1.7f + 9.4f * tongue * tongue + 2.6f * small * small;
         if (d > -0.8f) for (float t = 0; t < reach; t += 0.3f) {
             float rise = t / reach;
             float under = distance(x + (bend * 5f + ripple * 2.4f) * rise * unit, y + t * unit);
             float f = clamp(0.55f - under - rise * 0.35f) * (1 - rise);
             if (f > best) best = f;
         }
-        float rough = fbm(px * 0.55f + 9, py * 0.30f + 5);
+        float rough = fbmLoop(px * 0.55f + 9, py * 0.30f + phase * 3, 3);
         float body = best > 0 ? clamp(best * 1.45f - (0.62f - rough) * (1.1f - best) * 1.1f) : 0;
         float cling = clamp(1 - Math.abs(d + 0.2f) / (0.55f + 2.1f * rough * rough)) * (0.35f + 0.60f * rough);
         return Math.max(body, cling);
@@ -182,15 +199,95 @@ public class SkinPainter {
 
     private final float[] cell3 = new float[3];
 
+    /** The finished button for people who prefer it still. */
     public int[] paint() {
+        return paint(true);
+    }
+
+    /** Everything that does not move. */
+    public int[] paintBase() {
+        return paint(false);
+    }
+
+    /** How warm the spot is: fire and ice share one button along its diagonal. */
+    private float warmth(float x, float y) {
+        return skin == FIRE ? 1 : skin == ICE ? 0 : step(-0.42f, 0.42f, (x / halfWidth + y / halfHeight * 0.55f) * 0.62f + (fbm(x / unit * 0.2f, y / unit * 0.2f) - 0.5f) * 0.7f);
+    }
+
+    public static int frameSize(int size) {
+        return (size + 1) / 2;
+    }
+
+    /** The moving part alone at half the size: flames of either kind, sparks, plasma. The last frame leads into the first. */
+    public int[] paintFrame(int index, int count) {
+        int w = frameSize(width), h = frameSize(height);
+        int[] pixels = new int[w * h];
+        float[] pixel = new float[4], sparks = new float[SPARKS * 4];
+        phase = (float)index / count;
+        float glow = 0.13f + 0.07f * (float)Math.sin(phase * Math.PI * 2);
+        for (int i = 0; i < SPARKS; i++) placeSpark(i, sparks);
+        for (int row = 0; row < h; row++) for (int col = 0; col < w; col++) {
+            float x = col * 2 + 1 - width * 0.5f, y = row * 2 + 1 - height * 0.5f, d = distance(x, y);
+            if (d < -4 || d > 14) continue;
+            float overflow = Math.max(Math.abs(x) - halfWidth, Math.abs(y) - halfHeight), fade = clamp((pad - overflow) / (unit * 1.6f));
+            float warm = skin == SHADOW ? 0 : warmth(x, y);
+            pixel[0] = pixel[1] = pixel[2] = pixel[3] = 0;
+            ramp(0.42f, warm, color);
+            add(pixel, color, glow * (float)Math.exp(-Math.abs(d) * 0.5f));
+            if (skin == SHADOW) plasma(pixel, x / unit, y / unit, d);
+            else {
+                float heat = flame(x, y, d);
+                // Cold fire stays lower and thinner, so that the ice below keeps showing.
+                float cover = step(0.04f, 0.42f, heat) * (0.70f + 0.30f * warm) * fade;
+                ramp((skin == FIRE ? 0.14f : 0.18f) + heat * (0.62f + 0.12f * warm), warm, color);
+                over(pixel, color, cover);
+            }
+            for (int i = 0; i < SPARKS; i++) {
+                float dx = (x - sparks[i * 4]) / unit, dy = (y - sparks[i * 4 + 1]) / unit, size = sparks[i * 4 + 2], near = dx * dx + dy * dy;
+                if (near > size * size * 9) continue;
+                float bright = sparks[i * 4 + 3] * (float)Math.exp(-near / (size * size) * 1.4f) * fade;
+                ramp(0.95f, warm, color);
+                over(pixel, color, bright);
+            }
+            pixels[row * w + col] = pack(pixel);
+        }
+        return pixels;
+    }
+
+    private static final int SPARKS = 7;
+
+    /** x, y, size and brightness of one spark that leaves the upper edge once per loop. */
+    private void placeSpark(int i, float[] out) {
+        float life = (phase + hash(i, 201)) % 1f;
+        float x = (hash(i, 202) - 0.5f) * 1.7f * halfWidth, y = -halfHeight - unit;
+        while (y < halfHeight && distance(x, y) > 0) y += unit * 0.5f;
+        out[i * 4] = x + (float)Math.sin((life + hash(i, 203)) * Math.PI * 2) * unit * 1.1f;
+        out[i * 4 + 1] = y - life * unit * (6 + 4 * hash(i, 204));
+        out[i * 4 + 2] = 0.38f + 0.26f * hash(i, 205);
+        out[i * 4 + 3] = clamp(life * 8) * (1 - life) * 0.95f;
+    }
+
+    /** Thin arcs running along the edge. */
+    private void plasma(float[] pixel, float px, float py, float d) {
+        float field = fbmLoop(px * 0.33f, py * 0.33f + phase * 2, 2), wave = Math.abs(d - 0.4f + (field - 0.5f) * 8.5f);
+        float arc = clamp(1 - wave * 1.7f) * step(4.6f, 1.2f, Math.abs(d)) * step(0.36f, 0.62f, loop(px * 0.21f + 40, py * 0.21f + phase * 3, 3));
+        ramp(0.55f + arc * 0.45f, 0, color);
+        over(pixel, color, arc);
+    }
+
+    private static int pack(float[] pixel) {
+        float alpha = clamp(pixel[3]), scale = alpha > 0 ? 255 / alpha : 0;
+        return (int)(alpha * 255 + 0.5f) << 24 | level(pixel[0] * scale) << 16 | level(pixel[1] * scale) << 8 | level(pixel[2] * scale);
+    }
+
+    private int[] paint(boolean moving) {
         int[] pixels = new int[width * height];
         float[] shade = new float[1], ring = new float[3], pixel = new float[4];
         float centreX = width * 0.5f, centreY = height * 0.5f;
         for (int row = 0; row < height; row++) for (int col = 0; col < width; col++) {
             float x = col + 0.5f - centreX, y = row + 0.5f - centreY;
             float d = distance(x, y), px = x / unit, py = y / unit;
-            // Fire and ice share one button along its diagonal.
-            float warm = skin == FIRE ? 1 : skin == ICE ? 0 : step(-0.42f, 0.42f, (x / halfWidth + y / halfHeight * 0.55f) * 0.62f + (fbm(px * 0.2f, py * 0.2f) - 0.5f) * 0.7f);
+            float warm = warmth(x, y);
             pixel[0] = pixel[1] = pixel[2] = pixel[3] = 0;
 
             // Glass body, a little lighter at the top.
@@ -232,7 +329,7 @@ public class SkinPainter {
 
             // The element itself, growing out of the edge.
             if (d > -4 && d < 9) {
-                if (warm > 0.01f && skin != ICE && skin != SHADOW) {
+                if (moving && warm > 0.01f && skin != ICE && skin != SHADOW) {
                     float heat = flame(x, y, d) * step(0f, 0.55f, warm);
                     float cover = step(0.04f, 0.42f, heat);
                     ramp(0.14f + heat * 0.74f, 1, color);
@@ -246,16 +343,9 @@ public class SkinPainter {
                         over(pixel, color, cover);
                     }
                 }
-                if (skin == SHADOW) {
-                    // Thin arcs of plasma running along the edge.
-                    float field = fbm(px * 0.33f, py * 0.33f), wave = Math.abs(d - 0.4f + (field - 0.5f) * 8.5f);
-                    float arc = clamp(1 - wave * 1.7f) * step(4.6f, 1.2f, Math.abs(d)) * step(0.36f, 0.62f, noise(px * 0.21f + 40, py * 0.21f));
-                    ramp(0.55f + arc * 0.45f, 0, color);
-                    over(pixel, color, arc);
-                }
+                if (moving && skin == SHADOW) plasma(pixel, px, py, d);
             }
-            float alpha = clamp(pixel[3]), scale = alpha > 0 ? 255 / alpha : 0;
-            pixels[row * width + col] = (int)(alpha * 255 + 0.5f) << 24 | level(pixel[0] * scale) << 16 | level(pixel[1] * scale) << 8 | level(pixel[2] * scale);
+            pixels[row * width + col] = pack(pixel);
         }
         return pixels;
     }

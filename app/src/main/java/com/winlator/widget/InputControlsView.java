@@ -85,6 +85,7 @@ public class InputControlsView extends View {
 
     public void setSkin(int skin) {
         this.skin = skin;
+        skins.readMotion();
         invalidate();
     }
 
@@ -132,6 +133,7 @@ public class InputControlsView extends View {
             if (touchpadView != null && elements.isEmpty()) touchpadView.setPointerButtonRightEnabled(true);
             if (showTouchscreenControls) for (ControlElement element : elements) element.draw(canvas);
         }
+        skins.finishDrawing();
 
         super.onDraw(canvas);
     }

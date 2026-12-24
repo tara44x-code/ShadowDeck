@@ -6,11 +6,11 @@ permissions:
   contents: read
 jobs:
   lab:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
-      - run: sudo apt-get update -qq; sudo apt-get install -y -qq gcc-mingw-w64 wine64 wine xvfb xdotool >/dev/null
-      - run: bash ci/window-check.sh
+      - run: sudo apt-get update -qq; sudo apt-get install -y -qq gcc-mingw-w64 xvfb xdotool >/dev/null
+      - run: bash ci/hook-lab.sh

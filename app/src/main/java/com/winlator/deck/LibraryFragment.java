@@ -281,7 +281,7 @@ public class LibraryFragment extends Fragment {
         selected = game.file.getPath();
         for (int i = 0; i < grid.getChildCount(); i++) {
             GameHolder holder = (GameHolder)grid.getChildViewHolder(grid.getChildAt(i));
-            int position = holder.getBindingAdapterPosition();
+            int position = holder.getAdapterPosition();
             if (position >= 0 && position < visible.size()) holder.showSelection(visible.get(position));
         }
     }

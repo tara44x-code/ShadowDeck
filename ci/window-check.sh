@@ -3,7 +3,7 @@
 set -uo pipefail
 [ -n "${PREFIX:-}" ] || source ci/wine-smoke.sh
 set +e
-for f in fullscreen:i686 trainer:i686; do ${f#*:}-w64-mingw32-gcc -O1 -static ci/lab/${f%:*}.c -o "$PREFIX/drive_c/${f%:*}.exe" || exit 1; done
+for f in fullscreen:i686 trainer:i686; do ${f#*:}-w64-mingw32-gcc -O1 -static -s ci/lab/${f%:*}.c -o "$PREFIX/drive_c/${f%:*}.exe" || exit 1; done
 mkdir -p "$PREFIX/drive_c/ShadowDeck" "$PREFIX/drive_c/ترينر"; cp "$PREFIX/drive_c/trainer.exe" "$PREFIX/drive_c/ترينر/"
 bash tools/sdsync/build.sh "$PREFIX/drive_c/ShadowDeck/sdsync.exe" || exit 1
 Xvfb :0 -screen 0 1152x720x24 -ac >/tmp/xvfb.txt 2>&1 & sleep 2
@@ -15,7 +15,7 @@ W="$ROOT/opt/wine/bin/wine"
 printf '%s' 'C:\ترينر\trainer.exe' > "$PREFIX/drive_c/ShadowDeck/trainer.txt"
 rm -f "$PREFIX/drive_c/ShadowDeck/sdsync.exe.log"
 # The app starts everything on the game's own desktop too.
-inside() { run "$W" explorer /desktop=shell,1152x720 "$@"; }
+inside() { run "$W" explorer /desktop=nogui,1152x720 "$@"; }
 ( inside 'C:\fullscreen.exe' & sleep 14
   inside 'C:\ShadowDeck\sdsync.exe' fullscreen.exe & sleep 16
   for i in 1 2 3 4; do xdotool keydown 1; sleep 0.15; xdotool keyup 1; sleep 4; done

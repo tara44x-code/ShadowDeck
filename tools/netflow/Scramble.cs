@@ -8,7 +8,8 @@ class Scramble {
         foreach (var type in module.GetTypes()) foreach (var method in type.Methods) {
             if (!method.HasBody) continue;
             var body = method.Body; if (body.Instructions.Count < 4 || body.ExceptionHandlers.Any(h => h.HandlerType == ExceptionHandlerType.Filter)) continue;
-            body.SimplifyMacros();
+            foreach (var i in body.Instructions) if (i.OpCode.OperandType == OperandType.ShortInlineBrTarget)
+                i.OpCode = (OpCode)typeof(OpCodes).GetFields().Select(f => f.GetValue(null)).First(o => ((OpCode)o).Name == i.OpCode.Name.Replace(".s", ""));
             var old = body.Instructions.ToList(); var edges = new HashSet<Instruction> { old[0] };
             foreach (var h in body.ExceptionHandlers) foreach (var e in new[] { h.TryStart, h.TryEnd, h.HandlerStart, h.HandlerEnd }) if (e != null) edges.Add(e);
             var runs = new List<List<Instruction>>();
@@ -37,7 +38,7 @@ class Scramble {
             foreach (var h in body.ExceptionHandlers) {
                 h.TryStart = heads[h.TryStart]; h.TryEnd = heads[h.TryEnd]; h.HandlerStart = heads[h.HandlerStart]; if (h.HandlerEnd != null) h.HandlerEnd = heads[h.HandlerEnd];
             }
-            body.OptimizeMacros(); done++;
+            done++;
         }
         module.Write(args[1]); Console.WriteLine("scrambled " + done + " methods");
     }

@@ -4,9 +4,8 @@ set -uo pipefail
 S=$PWD; T=$(mktemp -d); cd "$T"
 fail() { echo "NetFlow check failed: $*"; exit 1; }
 javac -d . "$S"/app/src/main/java/com/winlator/deck/NetFlow.java "$S"/tools/netflow/NetFlowTool.java || fail javac
-cp "$(find /usr/lib/mono -name Mono.Cecil.dll | head -1)" . ; R=$(find /usr/lib/mono -name Mono.Cecil.Rocks.dll | head -1); [ -n "$R" ] && cp "$R" .
-sed 's/^using System; /using System; using Mono.Cecil.Rocks; /' "$S/tools/netflow/Scramble.cs" > s.cs
-mcs -out:scramble.exe -r:Mono.Cecil.dll ${R:+-r:Mono.Cecil.Rocks.dll} s.cs || fail "scrambler"
+cp "$(find /usr/lib/mono -name Mono.Cecil.dll | head -1)" . 
+mcs -out:scramble.exe -r:Mono.Cecil.dll "$S/tools/netflow/Scramble.cs" || fail "scrambler"
 cat > sample.cs <<'C'
 using System; using System.Collections.Generic; using System.Linq; using System.Threading.Tasks;
 class Loud : IDisposable { public void Dispose() { Console.Write("bye "); } }

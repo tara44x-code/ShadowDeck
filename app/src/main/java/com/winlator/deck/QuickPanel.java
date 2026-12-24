@@ -26,6 +26,8 @@ public class QuickPanel {
         void setHud(int mode);
         void openWindows();
         void startTrainer();
+        void showProgram(String name);
+        void setButtonSkin(int skin);
         void chooseTrainer(Runnable onChosen);
         void onPanelClosed();
     }
@@ -148,6 +150,11 @@ public class QuickPanel {
         addFrames(column);
         addTrainer(column);
 
+        section(column, R.string.deck_skin, 0, DeckUi.chips(context, ButtonSkins.names(context), ButtonSkins.getChoice(context), (index) -> {
+            ButtonSkins.setChoice(context, index);
+            host.setButtonSkin(index);
+        }));
+
         GyroSettings gyroSettings = new GyroSettings(shortcut);
         section(column, R.string.deck_gyro, 0, GyroSection.build(context, gyroSettings, () -> {
             gyro.apply(gyroSettings);
@@ -265,13 +272,22 @@ public class QuickPanel {
                 trainerStarted = true;
                 host.startTrainer();
             }), DeckUi.fill(context, 8));
+            if (trainerStarted) {
+                LinearLayout sides = buttonPair(DeckUi.button(context, context.getString(R.string.deck_trainer_to_game), false, () -> {
+                    close();
+                    host.showProgram(FileUtils.getName(shortcut.path));
+                }), DeckUi.button(context, context.getString(R.string.deck_trainer_to_trainer), false, () -> {
+                    close();
+                    host.showProgram(FileUtils.getName(path));
+                }));
+                content.addView(sides, DeckUi.fill(context, 8));
+            }
         }
         content.addView(DeckUi.button(context, context.getString(path.isEmpty() ? R.string.deck_trainer_choose : R.string.deck_trainer_change), false, () -> host.chooseTrainer(() -> {
             close();
             open();
         })), DeckUi.fill(context, 8));
 
-        LinearLayout row = new LinearLayout(context);
         TextView keys = DeckUi.button(context, context.getString(R.string.deck_trainer_keys), false, () -> {
             setTrainerPad(trainerPad.getVisibility() != View.VISIBLE);
             close();
@@ -280,13 +296,19 @@ public class QuickPanel {
             close();
             host.openWindows();
         });
-        for (TextView button : new TextView[]{keys, windows}) button.setPadding(DeckUi.dp(context, 6), 0, DeckUi.dp(context, 6), 0);
-        row.addView(keys, DeckUi.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        LinearLayout.LayoutParams params = DeckUi.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
-        params.leftMargin = DeckUi.dp(context, 8);
-        row.addView(windows, params);
-        content.addView(row, DeckUi.fill(context, 8));
+        content.addView(buttonPair(keys, windows), DeckUi.fill(context, 8));
         section(column, R.string.deck_trainer, R.string.deck_trainer_hint, content);
+    }
+
+    private LinearLayout buttonPair(TextView first, TextView second) {
+        LinearLayout row = new LinearLayout(context);
+        for (TextView button : new TextView[]{first, second}) {
+            button.setPadding(DeckUi.dp(context, 6), 0, DeckUi.dp(context, 6), 0);
+            LinearLayout.LayoutParams params = DeckUi.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            if (button == second) params.leftMargin = DeckUi.dp(context, 8);
+            row.addView(button, params);
+        }
+        return row;
     }
 
     /** The trainer was started together with the game. */

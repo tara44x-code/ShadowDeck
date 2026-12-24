@@ -79,6 +79,12 @@
             app:minValue="10"
             app:maxValue="100" />
 
+        <LinearLayout
+            android:id="@+id/LLButtonSkin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
         <CheckBox
             android:id="@+id/CBDisableMouseInput"
             android:layout_width="wrap_content"

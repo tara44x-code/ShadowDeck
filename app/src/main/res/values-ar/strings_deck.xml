@@ -113,7 +113,7 @@
     <string name="deck_trainer_remove">إزالة</string>
     <string name="deck_trainer_pick">اختر ملف ‎.exe‎ الخاص بالترينر</string>
     <string name="deck_trainer_start">تشغيل الترينر</string>
-    <string name="deck_trainer_started">الترينر قيد التشغيل. انتقل إليه من النوافذ المفتوحة.</string>
+    <string name="deck_trainer_started">الترينر قيد التشغيل. ستعود اللعبة وحدها بعد ثوانٍ.</string>
     <string name="deck_trainer_missing">ملف الترينر غير موجود. اختره من جديد.</string>
     <string name="deck_trainer_manual">تشغيل يدوي</string>
     <string name="deck_trainer_auto">مع اللعبة</string>
@@ -150,4 +150,14 @@
     <string name="deck_trainer_patches">تعديلات وصلت إلى اللعبة: %1$d</string>
     <string name="deck_trainer_needs_net">هذا الترينر يحتاج ‎.NET‎. ثبّته أولًا من حزم الألعاب.</string>
     <string name="deck_rt_net">للترينرات واللانشرات المكتوبة بـ ‎.NET‎. نزّل ملف x86.msi.</string>
+    <string name="deck_skin">شكل الأزرار</string>
+    <string name="deck_skin_classic">كلاسيك</string>
+    <string name="deck_skin_fire">ناري</string>
+    <string name="deck_skin_ice">ثلجي</string>
+    <string name="deck_skin_fire_ice">ناري وثلجي</string>
+    <string name="deck_skin_shadow">بلازما Shadow</string>
+    <string name="deck_skin_same">مثل باقي الأزرار</string>
+    <string name="deck_skin_hint">لتغيير شكل زر واحد، افتح محرر الأزرار والمس الزر ثم علامة الترس.</string>
+    <string name="deck_trainer_to_game">العودة إلى اللعبة</string>
+    <string name="deck_trainer_to_trainer">عرض الترينر</string>
 </resources>

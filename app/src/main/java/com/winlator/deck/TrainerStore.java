@@ -62,21 +62,51 @@ public abstract class TrainerStore {
         return new File(container.getRootDir(), ".wine/drive_c/ShadowDeck");
     }
 
-    /**
-     * Box64 keeps running its old translation of code that another process patches. The helper makes it look again,
-     * see tools/sdsync. It has to be there before the trainer, to know what the code looked like.
-     */
-    public static boolean startSync(Context context, Shortcut shortcut, WinHandler winHandler) {
-        File dir = syncDir(shortcut.container);
+    /** Null when this build carries no helper. */
+    private static String helper(Context context, Container container) {
+        File dir = syncDir(container);
         File program = new File(dir, "sdsync.exe");
         dir.mkdirs();
-        new File(dir, "sdsync.exe.log").delete();
         // Replaced by rename: a copy left running by an earlier session must not lose its pages.
         File temp = new File(dir, "sdsync.tmp");
         FileUtils.copy(context, "sdsync.exe", temp);
-        if (temp.length() == 0 || !temp.renameTo(program)) return false;
-        winHandler.exec("C:\\ShadowDeck\\sdsync.exe", "\""+FileUtils.getName(shortcut.path)+"\"");
+        if (temp.length() == 0 || !temp.renameTo(program)) return null;
+        return "C:\\ShadowDeck\\sdsync.exe";
+    }
+
+    /**
+     * Box64 keeps running its old translation of code that another process patches. The helper makes it look again,
+     * see tools/sdsync. It notes down the code first, then starts the trainer, then puts the game back in front.
+     */
+    public static boolean startWithTrainer(Context context, Shortcut shortcut, String trainerPath, WinHandler winHandler) {
+        File log = new File(syncDir(shortcut.container), "sdsync.exe.log");
+        String program = helper(context, shortcut.container);
+        if (program == null || !FileUtils.writeString(new File(log.getParentFile(), "trainer.txt"), trainerPath)) return false;
+        winHandler.exec(program, "\""+FileUtils.getName(shortcut.path)+"\"");
         return true;
+    }
+
+    /** A full screen game minimises itself when it loses the focus, and only a real restore brings it back. */
+    public static void bringToFront(Context context, Container container, String programName, WinHandler winHandler) {
+        String program = helper(context, container);
+        if (program != null) winHandler.exec(program, "/front \""+programName+"\"");
+        else winHandler.bringToFront(programName);
+    }
+
+    public static void bringToFront(Context context, Container container, String className, long handle, WinHandler winHandler) {
+        String program = handle != 0 && container != null ? helper(context, container) : null;
+        if (program != null) winHandler.exec(program, "/window 0x"+Long.toHexString(handle));
+        else winHandler.bringToFront(className, handle);
+    }
+
+    public static void clearLog(Container container) {
+        new File(syncDir(container), "sdsync.exe.log").delete();
+    }
+
+    public static int countStarts(List<String> log) {
+        int count = 0;
+        for (String line : log) if (line.startsWith("trainer started")) count++;
+        return count;
     }
 
     public static ArrayList<String> syncLog(Container container) {

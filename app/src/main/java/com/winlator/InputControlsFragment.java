@@ -33,6 +33,7 @@ import com.winlator.core.AppUtils;
 import com.winlator.core.Callback;
 import com.winlator.core.FileUtils;
 import com.winlator.core.HttpUtils;
+import com.winlator.deck.ButtonSkins;
 import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.inputcontrols.ExternalController;
 import com.winlator.inputcontrols.InputControlsManager;
@@ -141,6 +142,8 @@ public class InputControlsFragment extends Fragment {
         SeekBar sbOverlayOpacity = view.findViewById(R.id.SBOverlayOpacity);
         sbOverlayOpacity.setOnValueChangeListener((seekBar, value) -> preferences.edit().putFloat("overlay_opacity", value / 100.0f).apply());
         sbOverlayOpacity.setValue(preferences.getFloat("overlay_opacity", InputControlsView.DEFAULT_OVERLAY_OPACITY) * 100);
+
+        ((LinearLayout)view.findViewById(R.id.LLButtonSkin)).addView(ButtonSkins.chooser(context));
 
         view.findViewById(R.id.BTAddProfile).setOnClickListener((v) -> ContentDialog.prompt(context, R.string.profile_name, null, (name) -> {
             currentProfile = manager.createProfile(name);

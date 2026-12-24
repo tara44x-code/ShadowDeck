@@ -164,7 +164,10 @@ def menu(item):
 sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('15-menu')
 tap('Game runtimes'); wait('NVIDIA PhysX'); shot('16-runtimes'); no_crash('runtimes')
 for i, item in enumerate(['Input Controls', 'Containers', 'Settings']):
-    menu(item); time.sleep(2); shot(f'{17 + i}-{item.lower().replace(" ", "-")}'); no_crash(item)
+    menu(item); time.sleep(2)
+    if item == 'Input Controls':
+        for skin in ('Shadow plasma', 'Ice', 'Fire', 'Fire and ice'): tap(skin); time.sleep(2); shot('skin-' + skin.lower().replace(' ', '-'))
+    shot(f'{17 + i}-{item.lower().replace(" ", "-")}'); no_crash(item)
 sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
 
 # Restart: the cover and settings must survive.
@@ -187,13 +190,17 @@ def panel_to(text):
         sh('shell', 'input', 'swipe', '300', '800', '300', '450', '400'); time.sleep(.6)
     shot('FAILED'); raise SystemExit(text + ' not in quick menu')
 panel_to('Strong'); tap('Strong'); shot('32-quick-sharpen'); no_crash('sharpen')
-panel_to('Trainer keys'); shot('33-quick-trainer'); tap('Trainer keys'); time.sleep(1); shot('34-trainer-pad'); tap('F1'); tap('N5'); no_crash('trainer pad')
+panel_to('Shadow plasma'); tap('Shadow plasma'); tap('Close'); time.sleep(3); shot('skin-game-shadow'); no_crash('skins')
+tap('Quick menu'); time.sleep(1); panel_to('Fire and ice'); tap('Fire and ice'); tap('Close'); time.sleep(3); shot('skin-game-mix'); no_crash('skins')
+tap('Quick menu'); time.sleep(1); panel_to('Trainer keys'); shot('33-quick-trainer'); tap('Trainer keys'); time.sleep(1); shot('34-trainer-pad'); tap('F1'); tap('N5'); no_crash('trainer pad')
 tap('Quick menu'); time.sleep(1); panel_to('With a button'); tap('With a button'); shot('35-quick-gyro'); panel_to('Calibrate'); tap('Calibrate'); time.sleep(6); shot('36-gyro-calibrated'); no_crash('gyro')
 tap('Close'); time.sleep(1); shot('37-gyro-button')
 entry = sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(); print(entry)
 for need in ('framerate=45', 'sharpen=2', 'gyroMode=3'):
     if need not in entry: raise SystemExit(need + ' was not saved')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
+tap('Settings'); wait('Performance mode'); scroll_to('Move and resize buttons for this game'); tap('Move and resize buttons for this game'); time.sleep(5); shot('skin-editor'); no_crash('editor with skin')
+sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
 sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5)
 tap('Check for updates'); time.sleep(6); shot('38-update'); no_crash('updater')
 print('updater says:', [n[0] for n in nodes() if 'latest' in n[0] or 'ready' in n[0] or 'GitHub' in n[0]])

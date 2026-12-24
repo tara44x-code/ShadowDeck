@@ -57,6 +57,26 @@ public class DeckTest {
     }
 
     @Test
+    public void gameAddressSpace() {
+        assertEquals(0x3000, MemoryWatch.lowAddresses(Arrays.asList(
+            "00400000-00402000 r-xp 00000000 00:00 0 game", "10000000-20000000 ---p 00000000 00:00 0", "7bbd0000-7bbd1000 rw-p 00000000 00:00 0", "7f00000000-7f00100000 rw-p 00000000 00:00 0")));
+        assertEquals(1, TrainerStore.countStarts(Arrays.asList("watching 1 region(s)", "trainer started")));
+    }
+
+    @Test
+    public void buttonPictures() {
+        for (int skin = SkinPainter.FIRE; skin <= SkinPainter.SHADOW; skin++) for (int shape = SkinPainter.CIRCLE; shape <= SkinPainter.PAD; shape++) {
+            SkinPainter job = new SkinPainter(skin, shape, 96, 96, false, 1);
+            int[] pixels = job.paint();
+            assertEquals(job.width * job.height, pixels.length);
+            assertEquals("corner is clear", 0, pixels[0] >>> 24);
+            int solid = 0;
+            for (int pixel : pixels) if (pixel >>> 24 > 200) solid++;
+            assertTrue("skin "+skin+" shape "+shape+" has "+solid, solid > 1500);
+        }
+    }
+
+    @Test
     public void limiterPacing() {
         long frame = 25;
         long last = 0;

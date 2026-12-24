@@ -755,6 +755,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
 
             @Override
+            public void showProgram(String name) {
+                TrainerStore.bringToFront(XServerDisplayActivity.this, container, name, winHandler);
+            }
+
+            @Override
+            public void setButtonSkin(int skin) {
+                inputControlsView.setSkin(skin);
+            }
+
+            @Override
             public void startTrainer() {
                 XServerDisplayActivity.this.startTrainer();
             }
@@ -806,9 +816,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (!FileUtils.isSymlink(link)) {
             for (Drive drive : container.drivesIterator()) if (drive.letter.equals(letter)) FileUtils.symlink(drive.path, link.getPath());
         }
-        boolean wait = false;
-        if (!trainerSynced) wait = trainerSynced = TrainerStore.startSync(this, shortcut, winHandler);
-        xServerView.postDelayed(() -> winHandler.exec(path, null), wait ? 3000 : 0);
+        final int before = trainerSynced ? TrainerStore.countStarts(TrainerStore.syncLog(container)) : 0;
+        if (!trainerSynced) TrainerStore.clearLog(container);
+        trainerSynced = true;
+        if (TrainerStore.startWithTrainer(this, shortcut, path, winHandler)) {
+            // Should the helper fail for any reason, the trainer still has to open.
+            xServerView.postDelayed(() -> {
+                if (TrainerStore.countStarts(TrainerStore.syncLog(container)) <= before) winHandler.exec(path, null);
+            }, 25000);
+        }
+        else winHandler.exec(path, null);
         AppUtils.showToast(this, R.string.deck_trainer_started);
     }
 

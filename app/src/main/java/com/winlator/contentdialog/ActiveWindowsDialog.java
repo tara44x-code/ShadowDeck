@@ -13,6 +13,7 @@ import com.winlator.R;
 import com.winlator.XServerDisplayActivity;
 import com.winlator.core.ImageUtils;
 import com.winlator.core.UnitUtils;
+import com.winlator.deck.TrainerStore;
 import com.winlator.renderer.GLRenderer;
 import com.winlator.xserver.Drawable;
 import com.winlator.xserver.Window;
@@ -92,7 +93,7 @@ public class ActiveWindowsDialog extends ContentDialog {
             }
 
             ivWindow.setOnClickListener((v) -> {
-                activity.getWinHandler().bringToFront(window.getClassName(), window.getHandle());
+                TrainerStore.bringToFront(activity, activity.getContainer(), window.getClassName(), window.getHandle(), activity.getWinHandler());
                 dismiss();
             });
 

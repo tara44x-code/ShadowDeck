@@ -75,12 +75,11 @@ public class NetFlow {
         if (clr == 0) return null;
         int[] methods = methodRows(offset(data.getInt(offset(clr) + 8)));
 
-        int sectionAlign = data.getInt(optional + 32), fileAlign = data.getInt(optional + 36), last = 0, firstRaw = Integer.MAX_VALUE;
-        for (int[] s : sections) {
-            last = Math.max(last, s[0] + s[1]);
-            if (s[3] > 0) firstRaw = Math.min(firstRaw, s[2]);
-        }
-        int newRva = align(last, sectionAlign), header = pe + 24 + u16(pe + 20) + sections.length * 40;
+        // The new code goes behind the last section, which moves to the end of the file for that. Many programs have
+        // no room left in their header for one more section.
+        int sectionAlign = data.getInt(optional + 32), fileAlign = data.getInt(optional + 36), last = 0;
+        for (int i = 1; i < sections.length; i++) if (sections[i][0] > sections[last][0]) last = i;
+        int kept = align(sections[last][1], RVA_ALIGN), newRva = sections[last][0] + kept, header = pe + 24 + u16(pe + 20) + last * 40;
 
         ByteArrayOutputStream code = new ByteArrayOutputStream();
         HashMap<Integer, Integer> moved = new HashMap<>();
@@ -101,25 +100,22 @@ public class NetFlow {
             code.write(body, 0, body.length);
         }
         changedMethods = moved.size();
-        if (moved.isEmpty() || header + 40 > firstRaw) return null;
+        if (moved.isEmpty()) return null;
 
-        int newRaw = align(file.length, fileAlign), rawSize = align(code.size(), fileAlign);
+        int newRaw = align(file.length, fileAlign), total = kept + code.size(), rawSize = align(total, fileAlign);
         ByteBuffer out = ByteBuffer.wrap(Arrays.copyOf(file, newRaw + rawSize)).order(ByteOrder.LITTLE_ENDIAN);
-        System.arraycopy(code.toByteArray(), 0, out.array(), newRaw, code.size());
+        System.arraycopy(file, sections[last][2], out.array(), newRaw, Math.min(sections[last][3], kept));
+        System.arraycopy(code.toByteArray(), 0, out.array(), newRaw + kept, code.size());
         for (int row : methods) {
             Integer to = moved.get(data.getInt(row));
             if (to != null) out.putInt(row, to);
         }
-        byte[] section = new byte[40];
-        System.arraycopy(".flow".getBytes(), 0, section, 0, 5);
-        System.arraycopy(section, 0, out.array(), header, 40);
-        out.putInt(header + 8, code.size());
-        out.putInt(header + 12, newRva);
+        out.putInt(header + 8, total);
         out.putInt(header + 16, rawSize);
         out.putInt(header + 20, newRaw);
-        out.putInt(header + 36, 0x60000020);
-        out.putShort(pe + 6, (short)(sections.length + 1));
-        out.putInt(optional + 56, align(newRva + code.size(), sectionAlign));
+        // Readable code that stays loaded: the last section is often marked as only needed at the start.
+        out.putInt(header + 36, (data.getInt(header + 36) | 0x60000020) & ~0x02000000);
+        out.putInt(optional + 56, align(sections[last][0] + total, sectionAlign));
         out.putInt(optional + 64, 0);
         // A signature over the old contents.
         out.putLong(directories + 4 * 8, 0);

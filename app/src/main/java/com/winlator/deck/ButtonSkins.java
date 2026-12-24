@@ -52,7 +52,7 @@ public class ButtonSkins {
 
     /** Text and symbols sit on dark glass, so they stay readable at any overlay strength. */
     public static float strength(float opacity) {
-        return Math.max(0, Math.min(1, 0.35f + 0.65f * opacity)) * Math.min(1, opacity * 5);
+        return Math.max(0, Math.min(1, 0.5f + 0.5f * opacity)) * Math.min(1, opacity * 5);
     }
 
     /** False until the picture is ready; painting happens in the background and redraws the view. */

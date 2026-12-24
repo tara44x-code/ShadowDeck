@@ -129,8 +129,13 @@ public class AppearanceFragment extends Fragment {
         wallpapers.removeAllViews();
         for (String source : sources) {
             boolean active = current.backgroundType == WineThemeManager.BackgroundType.IMAGE && source.equals(current.wallpaperId);
-            ImageView image = new ImageView(activity);
-            image.setLayoutParams(new ViewGroup.LayoutParams(DeckUi.dp(activity, 152), DeckUi.dp(activity, 95)));
+            // The flow layout lets every child choose its size, and a picture would choose its own.
+            ImageView image = new ImageView(activity) {
+                @Override
+                protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                    setMeasuredDimension(DeckUi.dp(activity, 152), DeckUi.dp(activity, 95));
+                }
+            };
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
             image.setImageBitmap(source.equals("user-wallpaper") ? GameStore.decode(own, 320) : WineThemeManager.loadWallpaper(activity, source, 320));
             image.setOutlineProvider(new android.view.ViewOutlineProvider() {

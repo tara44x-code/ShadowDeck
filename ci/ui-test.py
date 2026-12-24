@@ -187,7 +187,7 @@ tap('Game runtimes'); wait('NVIDIA PhysX'); shot('16-runtimes'); no_crash('runti
 menu('Appearance'); wait('Green smoke')
 for name in ('Fire', 'Ice'): tap(name); time.sleep(5); shot('61-appearance-' + name.lower())
 scroll_to('Neon'); tap('Neon'); time.sleep(1); tap('PC black'); time.sleep(1); tap('Neon'); scroll_to('A picture from the gallery'); shot('62-pointer-wallpaper')
-tap('Wallpaper 2') if find('Wallpaper 2') else tap('Windows wallpaper 2'); wait('A picture from the gallery'); shot('63-wallpaper-chosen'); no_crash('appearance')
+tap('Windows wallpaper 2'); wait('A picture from the gallery'); shot('63-wallpaper-chosen'); no_crash('appearance')
 if 'wallpaper-5' not in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('Wallpaper was not stored')
 sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1'); card(); wait('Tap again to play'); time.sleep(5); shot('64-chosen-ice')
 

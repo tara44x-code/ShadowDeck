@@ -223,7 +223,16 @@ def choose_file(name):
     if not look(): tap('Show roots'); time.sleep(2); tap('Downloads'); time.sleep(4)
     b = look()
     if not b: shot('FAILED'); raise SystemExit(name + ' is not in the picker: ' + str([n[:2] for n in nodes()]))
-    sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(3)
+    for attempt in range(5):
+        print('picker', name, b, sh('shell', 'dumpsys activity activities | grep -i ResumedActivity', check=False).decode().split()[-2:])
+        x, y = (b[0] + b[2]) // 2, b[1] + (b[3] - b[1]) * (2 if attempt % 2 else 3) // 4
+        sh('shell', 'input', 'tap', str(x), str(y)); time.sleep(4)
+        if not find('Show roots'): return
+        # Some versions only take a real press, others only the list.
+        if attempt == 1 and find('List view'): tap('List view'); time.sleep(3)
+        if attempt == 2: sh('shell', 'input', 'swipe', str(x), str(y), str(x), str(y), '120'); time.sleep(4)
+        if not find('Show roots'): return
+        b = look() or b; shot(f'78-picker-{attempt}')
 scroll_to('A picture from the gallery'); tap('A picture from the gallery'); choose_file('mywall.png'); wait('A picture from the gallery', 40); time.sleep(2); shot('76-own-wallpaper'); no_crash('own wallpaper')
 if not sh('shell', f'ls /data/data/{PKG}/files/rootfs/home/xuser-1/.config/user-wallpaper.png', check=False).strip() or 'wallpaper-5' in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('The own wallpaper was not taken')
 tap('Windows wallpaper 3'); time.sleep(1)

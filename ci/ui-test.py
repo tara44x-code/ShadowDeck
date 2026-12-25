@@ -218,8 +218,12 @@ for f in ('mypointers.zip', 'mywall.png'):
     sh('push', f, '/sdcard/Download/' + f); sh('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + f)
 def choose_file(name):
     time.sleep(4); shot('75-picker-' + name)
-    if not find(name): tap('Show roots'); time.sleep(2); tap('Downloads'); time.sleep(3)
-    tap(name)
+    # Shown as "name, size, time" in tiles and as the bare name in lists.
+    look = lambda: find(name + ', ', exact=False) or find(name)
+    if not look(): tap('Show roots'); time.sleep(2); tap('Downloads'); time.sleep(4)
+    b = look()
+    if not b: shot('FAILED'); raise SystemExit(name + ' is not in the picker: ' + str([n[:2] for n in nodes()]))
+    sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(3)
 scroll_to('A picture from the gallery'); tap('A picture from the gallery'); choose_file('mywall.png'); wait('A picture from the gallery', 40); time.sleep(2); shot('76-own-wallpaper'); no_crash('own wallpaper')
 if not sh('shell', f'ls /data/data/{PKG}/files/rootfs/home/xuser-1/.config/user-wallpaper.png', check=False).strip() or 'wallpaper-5' in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('The own wallpaper was not taken')
 tap('Windows wallpaper 3'); time.sleep(1)

@@ -169,7 +169,7 @@ x = hit[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] +
 wait('Games: 1', 40); time.sleep(3); shot('12-cover-chosen'); no_crash('cover')
 if '.jpg' not in sh('shell', f'ls /data/data/{PKG}/files/covers').decode(): raise SystemExit('Cover was not saved')
 
-tap('Settings'); wait('Performance mode'); scroll_to('DirectX 12'); wait('This game knows DirectX: 9, 11')
+tap('Settings'); wait('Performance mode'); scroll_to('DirectX 12'); scroll_to('This game knows DirectX: 9, 11')
 extra = lambda: sh('shell', f'grep -h "^directx=" /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop', check=False).decode().strip()
 tap('DirectX 12'); assert extra() == '', 'a version the game lacks was accepted: ' + extra()
 tap('DirectX 11'); assert extra() == 'directx=11', 'DirectX choice not saved: ' + extra()

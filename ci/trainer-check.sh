@@ -41,9 +41,10 @@ done
 load() {
   low "$ROOT/opt/wine/bin/wineserver" -k; sleep 2
   $1-w64-mingw32-gcc -shared -O1 -static ci/lab/loadprobe.c -o "$PREFIX/drive_c/loadprobe.dll" || exit 1
-  ( low "$W" "C:\\loadgame$2.exe" & sleep 2; low "$W" "C:\\loadtrainer$2.exe"; wait ) 2>&1 | tr -d '\r' | tee /tmp/load.txt
+  ( low "$W" cmd /c "C:\\loadgame$2.exe" & sleep 2; low "$W" cmd /c "C:\\loadtrainer$2.exe"; wait ) 2>&1 | tr -d '\r' | tee /tmp/load.txt
 }
-echo "--- before"; load x86_64 64; cp /tmp/load.txt /tmp/before.txt
+echo "--- before"; load x86_64 64; 
+grep -q 'LOAD ok, game alive' /tmp/load.txt && { echo "The test no longer imitates Android"; exit 1; }
 low "$ROOT/opt/wine/bin/wineserver" -k; sleep 2
 java -cp /tmp/fix com.winlator.deck.AddressFix "$SERVER" on || { echo "wineserver was not changed"; exit 1; }
 echo "--- after"; load x86_64 64; grep -q 'LOAD ok, game alive' /tmp/load.txt || { echo "The library did not get into the game"; exit 1; }

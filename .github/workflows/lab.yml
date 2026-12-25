@@ -7,10 +7,10 @@ permissions:
 jobs:
   lab:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
-      - run: sudo apt-get update -qq; sudo apt-get install -y -qq gcc-mingw-w64 mono-mcs mono-runtime libmono-cecil-cil libmono-cecil-private-cil libmono-system-core4.0-cil >/dev/null; find /usr/lib/mono -name "*ecil*"; mkdir -p /tmp/lab; curl -sSfo /tmp/lab/m.msi https://dl.winehq.org/wine/wine-mono/10.1.0/wine-mono-10.1.0-x86.msi
-      - run: bash ci/netflow-check.sh /tmp/lab && bash ci/netflow-wine.sh
+        with: { distribution: corretto, java-version: '17' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 >/dev/null
+      - run: bash ci/trainer-check.sh

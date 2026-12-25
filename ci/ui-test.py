@@ -1,5 +1,6 @@
 """Drives the real APK on an emulator: install, add a game, fetch a cover, open every screen, launch."""
 import os, re, subprocess, sys, time
+from xml.etree import ElementTree
 
 PKG = 'com.shadowdk'
 os.makedirs('shots', exist_ok=True)
@@ -25,10 +26,10 @@ def nodes():
         if '<node' in x: break
         time.sleep(1)
     out = []
-    for m in re.finditer(r'<node [^>]*?>', x):
-        g = lambda k: re.search(k + r'="([^"]*)"', m[0])[1]
-        b = list(map(int, re.findall(r'\d+', g('bounds'))))
-        out.append((g('text'), g('content-desc'), b))
+    try: tree = ElementTree.fromstring(x[x.index('<?xml'):x.rindex('>') + 1])
+    except (ValueError, ElementTree.ParseError): return out  # The dump was cut off; whoever waits asks again.
+    for n in tree.iter('node'):
+        out.append((n.get('text', ''), n.get('content-desc', ''), list(map(int, re.findall(r'\d+', n.get('bounds', '[0,0][0,0]'))))))
     return out
 
 def find(text, exact=True):
@@ -70,7 +71,8 @@ sh('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
 sh('shell', 'wm', 'density', '240')
 print(sh('shell', 'getprop', 'ro.product.cpu.abilist').decode())
 sh('shell', 'mkdir', '-p', "'/sdcard/Download/Darksiders II Deathinitive Edition'")
-sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/Darksiders2.exe')
+open('sample/dx.exe', 'wb').write(open('sample/game.exe', 'rb').read() + b'\0D3D9.dll\0d3d11.dll\0')
+sh('push', 'sample/dx.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/Darksiders2.exe')
 sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/trainer.exe')
 sh('shell', 'mkdir', '-p', "'/sdcard/Download/Tomb Raider GOTY'")
 sh('push', 'sample/game.exe', '/sdcard/Download/Tomb Raider GOTY/TombRaider.exe')
@@ -82,26 +84,36 @@ def anonymous_api():
     try: return urllib.request.urlopen('https://api.github.com/repos/tara44x-code/ShadowDeck/releases', timeout=20).status
     except urllib.error.HTTPError as e: return e.code
     except Exception as e: return str(e)
+answers = []
 for attempt in range(8):
-    print('GitHub answers this runner with', anonymous_api())
+    answers.append(anonymous_api()); print('GitHub answers this runner with', answers[-1])
     sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
     end = time.time() + 60
     while time.time() < end and not find('Version', exact=False): time.sleep(2)
     if find('Version', exact=False): break
-    time.sleep(60)
-wait('Version', 5, exact=False); shot('00a-update-offer')
-for attempt in range(4):
-    tap('Update'); time.sleep(4)
-    if not find('Later'): break
-shot('00b-update-download')
-end = time.time() + 400
-while time.time() < end:
-    texts = [n[0] for n in nodes()]
-    if any('install an update' in t or 'want to install' in t for t in texts): break
-    time.sleep(3)
-else: shot('FAILED'); raise SystemExit('Installer did not open: ' + str(texts))
-print('installer:', [t for t in texts if t]); shot('00c-update-installer'); no_crash('updater')
-sh('shell', 'input', 'keyevent', 'BACK'); sh('shell', 'am', 'force-stop', PKG)
+    # An answer that comes late still opens the dialog. Closing the app then would lose it: Old.apk asks once a day.
+    end = time.time() + 60
+    while time.time() < end and not find('Version', exact=False): time.sleep(3)
+    if find('Version', exact=False): break
+    sh('shell', 'pm', 'clear', PKG); sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
+# Only a runner that GitHub refused every single time may go on without the offer: no app could have got an answer there.
+refused = all(x in (403, 429) for x in answers) and not find('Version', exact=False)
+if refused: print('SKIPPED: update offer, GitHub refused this runner', len(answers), 'times')
+else:
+    wait('Version', 5, exact=False); shot('00a-update-offer')
+    for attempt in range(4):
+        tap('Update'); time.sleep(4)
+        if not find('Later'): break
+    shot('00b-update-download')
+    end = time.time() + 400
+    while time.time() < end:
+        texts = [n[0] for n in nodes()]
+        if any('install an update' in t or 'want to install' in t for t in texts): break
+        time.sleep(3)
+    else: shot('FAILED'); raise SystemExit('Installer did not open: ' + str(texts))
+    print('installer:', [t for t in texts if t]); shot('00c-update-installer'); no_crash('updater')
+    sh('shell', 'input', 'keyevent', 'BACK'); sh('shell', 'am', 'force-stop', PKG)
+sh('shell', 'am', 'force-stop', PKG)
 # Installing the new build over the old one must keep working, like it will for users.
 print(sh('install', '-r', '-g', 'ShadowDeck.apk', timeout=400).decode())
 print(sh('shell', f'dumpsys package {PKG} | grep versionName').decode())
@@ -133,6 +145,14 @@ print(c); shot('06-cover-auto')
 print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode())
 print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container', check=False).decode())
 
+# First tap chooses, second tap would start; each effect must show on the chosen cover.
+def card():
+    b = wait('Play Darksiders II Deathinitive Edition'); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1)
+def in_game(): return 'XServerDisplayActivity' in sh('shell', 'dumpsys activity activities | grep -i ResumedActivity', check=False).decode()
+card(); wait('Tap again to play')
+if in_game(): raise SystemExit('One tap started the game')
+time.sleep(5); shot('60-chosen-smoke'); no_crash('cover effect')
+
 tap('Settings'); wait('Performance mode'); shot('07-settings-top')
 tap('Maximum'); shot('08-mode-max')
 scroll_to('Touch controls'); shot('09-settings-controls')
@@ -145,7 +165,12 @@ x = hit[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] +
 wait('Games: 1', 40); time.sleep(3); shot('12-cover-chosen'); no_crash('cover')
 if '.jpg' not in sh('shell', f'ls /data/data/{PKG}/files/covers').decode(): raise SystemExit('Cover was not saved')
 
-tap('Settings'); wait('Performance mode'); scroll_to('Move and resize buttons for this game')
+tap('Settings'); wait('Performance mode'); scroll_to('DirectX 12'); wait('This game knows DirectX: 9, 11')
+extra = lambda: sh('shell', f'grep -h "^directx=" /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop', check=False).decode().strip()
+tap('DirectX 12'); assert extra() == '', 'a version the game lacks was accepted: ' + extra()
+tap('DirectX 11'); assert extra() == 'directx=11', 'DirectX choice not saved: ' + extra()
+shot('dx-choice'); no_crash('directx')
+scroll_to('Move and resize buttons for this game')
 tap('Move and resize buttons for this game'); time.sleep(4); shot('13-controls-editor'); no_crash('controls editor')
 sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
 tap('Settings'); wait('Performance mode'); tap('Balanced')
@@ -165,6 +190,31 @@ def menu(item):
     tap(item)
 sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('15-menu')
 tap('Game runtimes'); wait('NVIDIA PhysX'); shot('16-runtimes'); no_crash('runtimes')
+menu('Appearance'); wait('Green smoke')
+for name in ('Fire', 'Ice'): tap(name); time.sleep(5); shot('61-appearance-' + name.lower())
+scroll_to('Neon'); tap('Neon'); time.sleep(1); tap('PC black'); time.sleep(1); tap('Neon'); scroll_to('A picture from the gallery'); shot('62-pointer-wallpaper')
+tap('Windows wallpaper 2'); wait('A picture from the gallery'); shot('63-wallpaper-chosen'); no_crash('appearance')
+if 'wallpaper-5' not in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('Wallpaper was not stored')
+sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1'); card(); wait('Tap again to play'); time.sleep(5); shot('64-chosen-ice')
+
+# Saves: back up, lose one, change one, restore; Windows' own files stay out.
+user = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser'
+sh('shell', f'mkdir -p "{user}/Documents/My Games/Test" {user}/AppData/Local/Temp && echo level7 > "{user}/Documents/My Games/Test/slot 1.sav" && echo old > {user}/AppData/Roaming/two.sav && echo junk > {user}/AppData/Local/Temp/junk.dat && chown -R $(stat -c %u:%g {user}) {user} && restorecon -R {user}')
+menu('Save backup'); wait('Back up now'); shot('65-saves-empty'); tap('Back up now'); wait('Restore', 60); shot('66-saves'); no_crash('backup')
+zips = sh('shell', 'ls /sdcard/Download/ShadowDeck/Saves').decode().split(); print(zips)
+sh('pull', '/sdcard/Download/ShadowDeck/Saves/' + zips[0], 'saves.zip')
+import zipfile; names = zipfile.ZipFile('saves.zip').namelist(); print(names)
+if '1/users/xuser/Documents/My Games/Test/slot 1.sav' not in names or any('junk' in n for n in names): raise SystemExit('Wrong files in the backup')
+sh('shell', f'rm "{user}/Documents/My Games/Test/slot 1.sav"; echo changed > {user}/AppData/Roaming/two.sav')
+tap('Restore'); wait('OK'); shot('67-restore-ask'); tap('OK'); time.sleep(6); no_crash('restore')
+back = sh('shell', f'cat "{user}/Documents/My Games/Test/slot 1.sav" {user}/AppData/Roaming/two.sav; ls -ln {user}/AppData/Roaming/two.sav; ls /sdcard/Download/ShadowDeck/Saves').decode(); print(back)
+if not back.startswith('level7\nold\n') or 'before-restore' not in back: raise SystemExit('Restore failed')
+shot('68-saves-after')
+menu('About'); wait('Mohanad Sat Link'); time.sleep(5); shot('69-about'); no_crash('about')
+tap('Open ShadowDeck on GitHub'); time.sleep(4)
+if 'github.com' not in sh('shell', 'dumpsys activity activities | grep -i "dat=https"', check=False).decode() + sh('logcat', '-d', '-s', 'ActivityTaskManager', check=False).decode(): raise SystemExit('The picture opens nothing')
+sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
+menu('About'); wait('Mohanad Sat Link'); scroll_to('Open source licences'); shot('69b-about-end'); tap('Open source licences'); time.sleep(1); shot('69c-licences'); no_crash('licences'); tap('Close')
 for i, item in enumerate(['Input Controls', 'Containers', 'Settings']):
     menu(item); time.sleep(2)
     if item == 'Input Controls':
@@ -219,7 +269,9 @@ tap('الإعدادات'); wait('وضع الأداء'); shot('22-arabic-settings
 scroll_to('الجايروسكوب'); shot('23-arabic-settings-2'); scroll_to('الترينر'); shot('23b-arabic-trainer')
 tap('إغلاق'); time.sleep(1)
 sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('24-arabic-menu')
-tap('حزم الألعاب'); time.sleep(2); shot('25-arabic-runtimes'); no_crash('arabic runtimes')
+tap('حول التطبيق'); wait('مهند سات لنك'); time.sleep(5); shot('70-arabic-about'); scroll_to('تراخيص البرامج مفتوحة المصدر'); shot('70b-arabic-about')
+menu('المظهر'); time.sleep(4); shot('71-arabic-appearance'); menu('نسخ حفظ الألعاب'); time.sleep(2); shot('72-arabic-saves'); no_crash('arabic pages')
+menu('حزم الألعاب'); time.sleep(2); shot('25-arabic-runtimes'); no_crash('arabic runtimes')
 sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
 
 sh('shell', 'am', 'force-stop', PKG); time.sleep(1); overlay('26a'); tap('القائمة السريعة'); wait('الترينر'); shot('26b-arabic-quick'); no_crash('arabic quick')
@@ -228,6 +280,7 @@ sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/c
 # Launch: ARM Linux binaries cannot run under this x86 emulator, so only the Android side is checked here.
 b = find('تشغيل', exact=False)
 sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+wait('اضغط مرة ثانية للتشغيل'); time.sleep(4); shot('73-arabic-chosen'); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
 time.sleep(12); shot('26-launch'); no_crash('launch')
 if 'exePath' not in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(): raise SystemExit('Game entry damaged by launch')
 time.sleep(15); shot('27-later'); no_crash('launch, later')
@@ -239,6 +292,10 @@ x = b[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x
 desktop = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop'
 path = [l for l in sh('shell', f'ls {desktop}/*.desktop').decode().splitlines() if 'Tomb' in l][0].strip()
 sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --es shortcut_path ' + path.replace(' ', '\\ ')); time.sleep(14); no_crash('tomb raider')
+sh('pull', f'/data/data/{PKG}/files/rootfs/home/xuser-1/.cache/wallpaper.bmp', 'wallpaper.bmp')
+from PIL import Image
+w = Image.open('wallpaper.bmp').convert('RGB'); print('wallpaper', w.size, w.resize((1, 1)).getpixel((0, 0))); w.save('shots/74-wallpaper.png')
+if max(w.resize((1, 1)).getpixel((0, 0))) < 8: raise SystemExit('The wallpaper is black')
 reg = sh('shell', f'grep -A4 -i "Tomb Raider" /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/user.reg', check=False).decode(); print(reg)
 if '"RenderAPI"=dword:00000009' not in reg: raise SystemExit('Tomb Raider was not set to DirectX 9')
 print('UI test passed')

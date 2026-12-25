@@ -228,9 +228,11 @@ def choose_file(name):
         x, y = (b[0] + b[2]) // 2, b[1] + (b[3] - b[1]) * (2 if attempt % 2 else 3) // 4
         sh('shell', 'input', 'tap', str(x), str(y)); time.sleep(4)
         if not find('Show roots'): return
-        # Some versions only take a real press, others only the list.
-        if attempt == 1 and find('List view'): tap('List view'); time.sleep(3)
-        if attempt == 2: sh('shell', 'input', 'swipe', str(x), str(y), str(x), str(y), '120'); time.sleep(4)
+        # This list only takes a finger: "input tap" does not say what touched. The emulator's own touch screen does.
+        print(sh('emu', 'event', 'mouse', str(x), str(y), '0', '1', check=False).decode().strip()); time.sleep(.1); sh('emu', 'event', 'mouse', str(x), str(y), '0', '0', check=False); time.sleep(4)
+        if not find('Show roots'): return
+        if attempt >= 1:
+            sh('shell', 'input', 'keyevent', *['DPAD_DOWN'] * 6, 'ENTER'); time.sleep(4)
         if not find('Show roots'): return
         b = look() or b; shot(f'78-picker-{attempt}')
 scroll_to('A picture from the gallery'); tap('A picture from the gallery'); choose_file('mywall.png'); wait('A picture from the gallery', 40); time.sleep(2); shot('76-own-wallpaper'); no_crash('own wallpaper')

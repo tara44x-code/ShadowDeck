@@ -30,10 +30,10 @@ echo "Trainer patches reach translated code"
 
 # Trainers that load a library into the game use their own address of LoadLibrary. In Android's smaller address space
 # Wine cannot give a library the same address everywhere, unless its range is moved (AddressFix).
-gcc -O1 ci/lab/lowspace.c -o /tmp/lowspace || exit 1
+gcc -O1 -shared -fPIC -nostdlib ci/lab/lowspace.c -o /tmp/lowspace.so || exit 1
 javac -d /tmp/fix app/src/main/java/com/winlator/deck/AddressFix.java || exit 1
 SERVER="$ROOT/opt/wine/bin/wineserver"; cp "$SERVER" /tmp/server.org
-low() { env LD_LIBRARY_PATH="$ROOT/usr/lib" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" timeout 180 /tmp/lowspace "$ROOT/usr/local/bin/box64" "$@"; }
+low() { env LD_LIBRARY_PATH="$ROOT/usr/lib" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" LD_PRELOAD=/tmp/lowspace.so timeout 180 "$ROOT/usr/local/bin/box64" "$@"; }
 for x in 64 32; do
   a=$([ $x = 64 ] && echo x86_64 || echo i686)
   for f in loadgame loadtrainer; do $a-w64-mingw32-gcc -O1 -static ci/lab/$f.c -o "$PREFIX/drive_c/$f$x.exe" || exit 1; done

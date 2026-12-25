@@ -100,8 +100,10 @@ for attempt in range(8):
     # The emulator now and then comes up without a working network.
     for state in ('disable', 'enable'): sh('shell', f'svc wifi {state}; svc data {state}', check=False); time.sleep(6)
     sh('shell', 'pm', 'clear', PKG); sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
-# Only a runner that GitHub refused every single time may go on without the offer: no app could have got an answer there.
-refused = all(x in (403, 429) for x in answers) and not find('Version', exact=False)
+    # Clearing takes the permissions too, and Android's question would lie over the offer.
+    for right in ('READ', 'WRITE'): sh('shell', 'pm', 'grant', PKG, f'android.permission.{right}_EXTERNAL_STORAGE')
+# Only a runner that GitHub kept refusing may go on without the offer: the app shares its address and its limit.
+refused = sum(x in (403, 429) for x in answers) >= 4 and not find('Version', exact=False)
 if refused: print('SKIPPED: update offer, GitHub refused this runner', len(answers), 'times')
 else:
     wait('Version', 5, exact=False); shot('00a-update-offer')

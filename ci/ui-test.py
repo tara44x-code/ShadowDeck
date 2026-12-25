@@ -122,6 +122,10 @@ else:
 sh('shell', 'am', 'force-stop', PKG)
 # Installing the new build over the old one must keep working, like it will for users.
 print(sh('install', '-r', '-g', 'ShadowDeck.apk', timeout=400).decode())
+# The old signing key is public. Once this version is installed, nothing signed with that key alone may replace it.
+forged = subprocess.run(['adb', 'install', '-r', 'forged/ShadowDeck.apk'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=400).stdout.decode(); print('forged update:', forged.strip()[-300:])
+if 'Success' in forged or 'UPDATE_INCOMPATIBLE' not in forged: raise SystemExit('A forged update was not refused')
+print(sh('install', '-r', 'ShadowDeck.apk', timeout=400).decode())
 print(sh('shell', f'dumpsys package {PKG} | grep versionName').decode())
 sh('logcat', '-c')
 sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')

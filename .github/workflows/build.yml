@@ -40,7 +40,24 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: Old-apk, path: old/Old.apk, retention-days: 1 }
       - uses: actions/upload-artifact@v4
-        with: { name: ShadowDeck-apk, path: out/ShadowDeck.apk }
+        with: { name: Beta-signed-apk, path: out/ShadowDeck.apk, retention-days: 1 }
+
+  # Apart from the build, so that nothing the build downloads and runs is ever near the private key.
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Beta-signed-apk, path: in }
+      - name: Sign with the release key
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          [ -d "$ANDROID_HOME/build-tools/35.0.0" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" >/dev/null
+          bash signing/sign.sh in/ShadowDeck.apk ShadowDeck.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: ShadowDeck-apk, path: ShadowDeck.apk }
 
   # The relocated glibc, Box64 and Wine must really start from the new directory.
   wine-arm64:
@@ -69,7 +86,7 @@ jobs:
       - run: bash ci/netflow-check.sh
 
   emulator:
-    needs: build
+    needs: [build, sign]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -77,6 +94,9 @@ jobs:
         with: { name: ShadowDeck-apk }
       - uses: actions/download-artifact@v4
         with: { name: Old-apk }
+      # The new version signed with the public key only, as a forger could.
+      - uses: actions/download-artifact@v4
+        with: { name: Beta-signed-apk, path: forged }
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -108,7 +128,7 @@ jobs:
   # A tag becomes a public download only after every check above has passed.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, wine-arm64, trainer-window, protected-trainer, emulator]
+    needs: [build, sign, wine-arm64, trainer-window, protected-trainer, emulator]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

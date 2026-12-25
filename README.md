@@ -33,7 +33,7 @@ Cover search sends only the game title to the public Steam store search. Covers 
 
 GitHub Actions builds the APK on every push to `main`. Locally: JDK 17, NDK 24.0.8215888, CMake 3.22.1, then `./gradlew assembleRelease`.
 
-The beta signing key in `signing/` is public so that test builds can update each other. Use a private key before a stable release.
+The key in `signing/beta.jks` is public and only signs local and test builds. Releases are signed with a private key held as the repository secret `SIGNING_KEY`; `signing/sign.sh` links it to the old key, so that Android 9 and newer update in place and then refuse files signed with the public key alone. `signing/release.sha256` is the fingerprint of the release certificate.
 
 `applicationId` must stay 12 characters long: the prebuilt Wine, Box64 and Mesa files contain the original path, and `PathRelocator` swaps it in place while extracting.
 

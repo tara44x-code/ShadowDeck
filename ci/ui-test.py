@@ -67,6 +67,7 @@ def no_crash(where):
         print(log[-6000:]); shot('CRASH'); raise SystemExit('Crash: ' + where)
 
 sh('root', check=False); time.sleep(3); sh('wait-for-device')
+print('network at start:', sh('shell', 'ping -c 1 -W 5 api.github.com 2>&1 | head -2', check=False).decode().strip())
 sh('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
 sh('shell', 'wm', 'density', '240')
 print(sh('shell', 'getprop', 'ro.product.cpu.abilist').decode())
@@ -95,6 +96,9 @@ for attempt in range(8):
     end = time.time() + 60
     while time.time() < end and not find('Version', exact=False): time.sleep(3)
     if find('Version', exact=False): break
+    shot('00-no-offer'); print('emulator network:', sh('shell', 'ping -c 1 -W 5 api.github.com 2>&1 | head -2; getprop net.dns1; date', check=False).decode().strip())
+    # The emulator now and then comes up without a working network.
+    for state in ('disable', 'enable'): sh('shell', f'svc wifi {state}; svc data {state}', check=False); time.sleep(6)
     sh('shell', 'pm', 'clear', PKG); sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
 # Only a runner that GitHub refused every single time may go on without the offer: no app could have got an answer there.
 refused = all(x in (403, 429) for x in answers) and not find('Version', exact=False)

@@ -94,7 +94,7 @@ jobs:
           arch: x86_64
           ram-size: 4096M
           disk-size: 8G
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -skin 1600x1000
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -dns-server 8.8.8.8,1.1.1.1 -skin 1600x1000
           script: python3 ci/ui-test.py
       - uses: actions/upload-artifact@v4
         if: always()

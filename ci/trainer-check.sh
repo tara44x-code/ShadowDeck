@@ -30,7 +30,7 @@ echo "Trainer patches reach translated code"
 
 # Trainers that load a library into the game use their own address of LoadLibrary. In Android's smaller address space
 # Wine cannot give a library the same address everywhere, unless its range is moved (AddressFix).
-gcc -O1 -shared -fPIC -nostdlib ci/lab/lowspace.c -o /tmp/lowspace.so || exit 1
+gcc -O1 -mno-outline-atomics -shared -fPIC -nostdlib ci/lab/lowspace.c -o /tmp/lowspace.so || exit 1
 javac -d /tmp/fix app/src/main/java/com/winlator/deck/AddressFix.java || exit 1
 SERVER="$ROOT/opt/wine/bin/wineserver"; cp "$SERVER" /tmp/server.org
 low() { env LD_LIBRARY_PATH="$ROOT/usr/lib" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" LD_PRELOAD=/tmp/lowspace.so timeout 180 "$ROOT/usr/local/bin/box64" "$@"; }

@@ -226,6 +226,10 @@ public abstract class WineThemeManager {
     }
 
     public static File getUserWallpaperFile(Context context) {
-        return new File(RootFS.find(context).getRootDir(), RootFS.USER_CONFIG_PATH +"/user-wallpaper.png");
+        // Not in the user folder: that is a link to one environment, and before the first start it does not exist.
+        File file = new File(context.getFilesDir(), "user-wallpaper.png");
+        File old = new File(RootFS.find(context).getRootDir(), RootFS.USER_CONFIG_PATH+"/user-wallpaper.png");
+        if (!file.isFile() && old.isFile()) old.renameTo(file);
+        return file;
     }
 }

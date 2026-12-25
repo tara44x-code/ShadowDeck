@@ -67,6 +67,8 @@ public class ContainerManager {
     public void activateContainer(Container container) {
         container.setRootDir(new File(homeDir, RootFS.USER+"-"+container.id));
         File file = new File(homeDir, RootFS.USER);
+        // Something may have made a real folder here before the first start. It must not keep the link away.
+        if (file.isDirectory() && !FileUtils.isSymlink(file)) file.renameTo(new File(homeDir, "old-"+RootFS.USER+"-"+System.currentTimeMillis()));
         file.delete();
         FileUtils.symlink(RootFS.USER+"-"+container.id, file.getPath());
     }

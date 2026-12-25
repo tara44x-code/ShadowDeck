@@ -235,8 +235,10 @@ def choose_file(name):
             sh('shell', 'input', 'keyevent', *['DPAD_DOWN'] * 6, 'ENTER'); time.sleep(4)
         if not find('Show roots'): return
         b = look() or b; shot(f'78-picker-{attempt}')
+# A stray folder in place of the link must not stop games later on.
+if not sh('shell', f'ls -d /data/data/{PKG}/files/rootfs/home/xuser', check=False).strip(): sh('shell', f'cd /data/data/{PKG}/files/rootfs/home && mkdir -p xuser/.config && touch xuser/.config/x && chown -R $(stat -c %u:%g xuser-1) xuser && restorecon -R xuser'); print('stray folder made')
 scroll_to('A picture from the gallery'); tap('A picture from the gallery'); choose_file('mywall.png'); wait('A picture from the gallery', 40); time.sleep(2); shot('76-own-wallpaper'); no_crash('own wallpaper')
-if not sh('shell', f'ls /data/data/{PKG}/files/rootfs/home/xuser-1/.config/user-wallpaper.png', check=False).strip() or 'wallpaper-5' in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('The own wallpaper was not taken')
+if not sh('shell', f'ls /data/data/{PKG}/files/user-wallpaper.png', check=False).strip() or 'wallpaper-5' in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('The own wallpaper was not taken')
 tap('Windows wallpaper 3'); time.sleep(1)
 for _ in range(6):
     if find('My pointers'): break
@@ -341,6 +343,8 @@ x = b[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x
 desktop = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop'
 path = [l for l in sh('shell', f'ls {desktop}/*.desktop').decode().splitlines() if 'Tomb' in l][0].strip()
 sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --es shortcut_path ' + path.replace(' ', '\\ ')); time.sleep(14); no_crash('tomb raider')
+link = sh('shell', f'readlink /data/data/{PKG}/files/rootfs/home/xuser', check=False).decode().strip()
+if link != 'xuser-1': raise SystemExit('The user folder is not linked: ' + link)
 sh('pull', f'/data/data/{PKG}/files/rootfs/home/xuser-1/.cache/wallpaper.bmp', 'wallpaper.bmp')
 from PIL import Image
 w = Image.open('wallpaper.bmp').convert('RGB'); print('wallpaper', w.size, w.resize((1, 1)).getpixel((0, 0))); w.save('shots/74-wallpaper.png')

@@ -118,9 +118,12 @@ static BOOL bringToFront(HWND window) {
     return FALSE;
 }
 
+static HANDLE trainerProcess;
+
 static BOOL startTrainer(void) {
-    static char text[MAX_PATH * 3 + 1];
-    WCHAR file[MAX_PATH], path[MAX_PATH], folder[MAX_PATH];
+    static char text[MAX_PATH * 6 + 2];
+    static WCHAR path[MAX_PATH * 2];
+    WCHAR file[MAX_PATH], folder[MAX_PATH];
     DWORD size = 0;
     ownPath(file, L"trainer.txt");
     HANDLE handle = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
@@ -128,16 +131,28 @@ static BOOL startTrainer(void) {
     ReadFile(handle, text, sizeof(text) - 1, &size, NULL);
     CloseHandle(handle);
     text[size] = 0;
-    if (!size || !MultiByteToWideChar(CP_UTF8, 0, text, -1, path, MAX_PATH)) return FALSE;
+    if (!size || !MultiByteToWideChar(CP_UTF8, 0, text, -1, path, MAX_PATH * 2)) return FALSE;
+    /* Second line: the folder to start in. */
+    WCHAR *line = wcschr(path, '\n');
+    if (line) *line = 0;
     lstrcpyW(folder, path);
     WCHAR *slash = wcsrchr(folder, '\\');
     if (!slash) return FALSE;
     lstrcpyW(trainerName, slash + 1);
     slash[slash == folder + 2 ? 1 : 0] = 0;
-    INT_PTR result = (INT_PTR)ShellExecuteW(NULL, NULL, path, NULL, folder, SW_SHOWNOACTIVATE);
-    if (result > 32) report("trainer started");
-    else report("error trainer did not start, code %d", (int)result);
-    return result > 32;
+    SHELLEXECUTEINFOW info = { sizeof(info) };
+    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_FLAG_NO_UI;
+    info.lpFile = path;
+    info.lpDirectory = line ? line + 1 : folder;
+    info.nShow = SW_SHOWNOACTIVATE;
+    trainerProcess = NULL;
+    if (ShellExecuteExW(&info)) {
+        trainerProcess = info.hProcess;
+        report("trainer started");
+        return TRUE;
+    }
+    report("error trainer did not start, code %d", (int)GetLastError());
+    return FALSE;
 }
 
 /* The trainer's window appears once; after that whoever switches windows does so on purpose. */
@@ -153,6 +168,13 @@ static DWORD WINAPI returnToGame(void *param) {
             if (!front) return 0;
             BOOL lost = !isInFront(front), done = bringToFront(front);
             report("game %s", !done ? "could not be brought back" : lost ? "brought back to the front" : "stayed in front");
+            return 0;
+        }
+        /* Some unpack themselves and go on in another process, so a while passes before this counts. */
+        if (i > 20 && trainerProcess && WaitForSingleObject(trainerProcess, 0) == WAIT_OBJECT_0 && !findProcess(name)) {
+            DWORD code = 0;
+            GetExitCodeProcess(trainerProcess, &code);
+            report("error trainer closed by itself, code %x", (unsigned)code);
             return 0;
         }
         Sleep(250);

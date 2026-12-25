@@ -224,7 +224,7 @@
     <string name="deck_new_gyro_text">التصويب بتحريك التابلت: دائمًا، أو عند التصويب، أو بزر.</string>
     <string name="deck_new_fps">الفريمات والأداء</string>
     <string name="deck_new_fps_text">أوضاع من التوفير إلى أقصى أداء، وحد فريمات يتغير وأنت تلعب، وحدة للصورة وتقرير.</string>
-    <string name="deck_new_directx">DirectX 9 و11 و12</string>
+    <string name="deck_new_directx">‏DirectX 9 و11 و12</string>
     <string name="deck_new_directx_text">لكل لعبة الإصدار الذي يناسبها.</string>
     <string name="deck_new_buttons">أزرار نار وثلج</string>
     <string name="deck_new_buttons_text">أزرار لمس متحركة: نار، ثلج، الاثنان معًا، أو بلازما الظل.</string>
@@ -237,7 +237,7 @@
     <string name="deck_new_covers">المكتبة والأغلفة</string>
     <string name="deck_new_covers_text">أغلفة من النت أو من جهازك.</string>
     <string name="deck_new_runtimes">حزم الألعاب</string>
-    <string name="deck_new_runtimes_text">‏DirectX وVisual C++ داخل التطبيق، والباقي تثبته من صفحة واحدة.</string>
+    <string name="deck_new_runtimes_text">‏DirectX وVisual C++‎ داخل التطبيق، والباقي تثبته من صفحة واحدة.</string>
     <string name="deck_new_update">التحديث من داخل التطبيق</string>
     <string name="deck_new_update_text">يبحث عن الإصدار الجديد وينزله ويثبته من القائمة.</string>
 </resources>

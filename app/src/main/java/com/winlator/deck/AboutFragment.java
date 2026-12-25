@@ -63,7 +63,9 @@ public class AboutFragment extends Fragment {
         page.setPadding(padding, padding + DeckUi.dp(activity, 4), padding, padding * 2);
         scroll.addView(page);
 
-        View person = createPerson(Math.min(300, wide ? screen * 32 / 100 : screen - 80));
+        // The name below the picture should be in sight without scrolling.
+        int tall = Math.max(320, activity.getResources().getConfiguration().screenHeightDp - 220);
+        View person = createPerson(Math.min(Math.min(300, tall * 941 / 1672), wide ? screen * 32 / 100 : screen - 80));
         LinearLayout list = createList();
         if (wide) {
             LinearLayout.LayoutParams listParams = DeckUi.lp(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);

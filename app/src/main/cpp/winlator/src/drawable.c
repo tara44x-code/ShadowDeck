@@ -228,9 +228,7 @@ Java_com_winlator_xserver_Drawable_fromBitmap(JNIEnv *env, jclass obj, jobject b
     AndroidBitmap_getInfo(env, bitmap, &info);
     AndroidBitmap_lockPixels(env, bitmap, (void**)&pixels);
 
-    for (int i = 0, size = info.width * info.height * 4; i < size; i++) {
-        memcpy(dataAddr + i, pixels + i, 4);
-    }
+    for (int y = 0; y < info.height; y++) memcpy(dataAddr + y * info.width * 4, pixels + y * info.stride, info.width * 4);
 
     AndroidBitmap_unlockPixels(env, bitmap);
 }

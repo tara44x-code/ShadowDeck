@@ -38,6 +38,19 @@ public abstract class TrainerStore {
         }).show();
     }
 
+    /** 64-bit program. */
+    public static boolean isWide(File file) {
+        try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
+            in.seek(0x3c);
+            long pe = Integer.reverseBytes(in.readInt()) & 0xffffffffL;
+            in.seek(pe + 24);
+            return Short.reverseBytes(in.readShort()) == 0x20b;
+        }
+        catch (IOException e) {
+            return false;
+        }
+    }
+
     /** True when the program's header points at .NET code. */
     static boolean isDotNet(File file) {
         try (RandomAccessFile in = new RandomAccessFile(file, "r")) {

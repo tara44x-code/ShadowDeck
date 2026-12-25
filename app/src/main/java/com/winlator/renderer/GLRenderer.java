@@ -9,6 +9,7 @@ import android.opengl.GLSurfaceView;
 
 import androidx.core.graphics.ColorUtils;
 
+import android.os.SystemClock;
 import com.winlator.R;
 import com.winlator.core.Bitmask;
 import com.winlator.core.Callback;
@@ -59,6 +60,7 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     private boolean cursorVisible = true;
     private float cursorScale = 1.0f;
     private PointerShapes pointerShapes;
+    private final Runnable nextPointerFrame = this::requestPointerFrame;
     private int cursorBackColor = 0xffffff;
     private int cursorForeColor = 0x000000;
     private boolean screenOffsetYRelativeToCursor = false;
@@ -199,7 +201,23 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
         renderCursorDrawable(drawable, x, y, drawable.width * cursorScale, drawable.height * cursorScale);
     }
 
+    private void requestPointerFrame() {
+        if (cursorVisible) xServerView.requestRender();
+    }
+
     private void renderPointerShape(int shape, int x, int y) {
+        PointerShapes.Own own = pointerShapes.own(shape);
+        if (own != null) {
+            long time = SystemClock.uptimeMillis();
+            cursorMaterial.setUniformFloat(cursorMaterial.uniforms.ownColors, 1);
+            renderCursorDrawable(own.frame(time), x - own.spotX * cursorScale, y - own.spotY * cursorScale, own.width * cursorScale, own.height * cursorScale);
+            cursorMaterial.setUniformFloat(cursorMaterial.uniforms.ownColors, 0);
+            if (own.frames.length > 1) {
+                xServerView.removeCallbacks(nextPointerFrame);
+                xServerView.postDelayed(nextPointerFrame, own.untilNext(time));
+            }
+            return;
+        }
         float size = PointerShapes.SIZE * cursorScale;
         renderCursorDrawable(pointerShapes.picture(shape), x - PointerShapes.spotX(shape) * cursorScale, y - PointerShapes.spotY(shape) * cursorScale, size, size);
     }

@@ -240,4 +240,11 @@
     <string name="deck_new_runtimes_text">DirectX and Visual C++ inside the app, the rest installed from one page.</string>
     <string name="deck_new_update">Update inside the app</string>
     <string name="deck_new_update_text">New versions are found, downloaded and installed from the menu.</string>
+    <string name="deck_pointer_own">My pointers</string>
+    <string name="deck_pointer_pick">Add my own pointers (ZIP, CUR, ANI, PNG)</string>
+    <string name="deck_pointer_tap">Tap a shape to pick a file for it alone.</string>
+    <string name="deck_pointer_added">Pointers added: %1$d</string>
+    <string name="deck_pointer_unknown">No pointers found in what you picked.</string>
+    <string name="deck_pointer_zip_only">This archive cannot be opened. Unpack it and pick the files, or use a ZIP.</string>
+    <string name="deck_trainer_restart">Close the game and start it again, then this trainer will run with it. Press start once more to try it now anyway.</string>
 </resources>

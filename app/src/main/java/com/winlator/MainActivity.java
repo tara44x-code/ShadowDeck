@@ -2,6 +2,8 @@ package com.winlator;
 
 import android.Manifest;
 import android.app.Activity;
+import java.util.ArrayList;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -49,6 +51,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private boolean editInputControls = false;
     private int selectedProfileId;
     private Callback<Uri> openFileCallback;
+    private Callback<ArrayList<Uri>> openFilesCallback;
     private SharedPreferences preferences;
     private Fragment currentFragment;
 
@@ -115,10 +118,19 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == MainActivity.OPEN_FILE_REQUEST_CODE && resultCode == Activity.RESULT_OK) {
-            if (openFileCallback != null) {
-                openFileCallback.call(data.getData());
-                openFileCallback = null;
+            Callback<Uri> callback = openFileCallback;
+            Callback<ArrayList<Uri>> listCallback = openFilesCallback;
+            openFileCallback = null;
+            openFilesCallback = null;
+            if (data == null) return;
+            if (listCallback != null) {
+                ArrayList<Uri> uris = new ArrayList<>();
+                ClipData clip = data.getClipData();
+                if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
+                else if (data.getData() != null) uris.add(data.getData());
+                listCallback.call(uris);
             }
+            else if (callback != null) callback.call(data.getData());
         }
     }
 
@@ -160,6 +172,18 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
     public void setOpenFileCallback(Callback<Uri> openFileCallback) {
         this.openFileCallback = openFileCallback;
+        openFilesCallback = null;
+    }
+
+    /** Lets the user pick files of a kind; several where the callback takes a list. */
+    public void pickFiles(String type, Callback<ArrayList<Uri>> callback) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(type);
+        intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        openFileCallback = null;
+        openFilesCallback = callback;
+        startActivityForResult(intent, OPEN_FILE_REQUEST_CODE);
     }
 
     private boolean requestAppPermissions() {

@@ -11,15 +11,18 @@ import com.winlator.xserver.Cursor;
 import com.winlator.xserver.Drawable;
 
 import java.nio.ByteBuffer;
+import java.util.List;
 
 /**
  * Sharp PC style pointers. Wine hands over its standard pointers as 20x20 black and white pictures; they are
- * recognised by their outline and drawn from deck_cursors.png instead. A pointer the game brought itself stays as it is.
+ * recognised by their outline and drawn from deck_cursors.png or the user's own files instead. A pointer the game brought itself stays as it is.
  */
 public class PointerShapes {
-    public static final int WHITE = 0, BLACK = 1, NEON = 2, OLD = 3;
+    public static final int WHITE = 0, BLACK = 1, NEON = 2, OLD = 3, OWN = 4;
     private static final String PREFERENCE = "pointer_style";
     static final int SOURCE = 20;
+    /** Milliseconds. Every step draws the screen once more, so pointers stay below 20 per second. */
+    static final int MINIMUM_DELAY = 50;
     /** Side of one picture, in pixels of the Windows desktop. */
     public static final int SIZE = 26;
     public static final int COUNT = 14;
@@ -45,6 +48,46 @@ public class PointerShapes {
     static final int[][] SPOTS = {{0, 0}, {6, 0}, {10, 10}, {10, 10}, {0, 0}, {10, 10}, {10, 10}, {10, 10}, {10, 10}, {10, 10}, {10, 10}, {10, 10}, {8, 8}, {10, 10}};
     private final Drawable[] pictures = new Drawable[COUNT];
     private Bitmap sheet;
+    private final Own[] own = new Own[COUNT];
+
+    /** A pointer the user brought. It is as big as Windows would draw it: 32 pixels high. */
+    public static class Own {
+        public final Drawable[] frames;
+        public final float width, height, spotX, spotY;
+        private final int[] ends;
+
+        Own(List<PointerFiles.Picture> pictures) {
+            PointerFiles.Picture first = pictures.get(0);
+            float scale = 32f / first.height;
+            width = first.width * scale;
+            height = 32;
+            spotX = first.hotX * scale;
+            spotY = first.hotY * scale;
+            frames = new Drawable[pictures.size()];
+            ends = new int[frames.length];
+            int end = 0;
+            for (int i = 0; i < frames.length; i++) {
+                PointerFiles.Picture picture = pictures.get(i);
+                frames[i] = new Drawable(0, picture.width, picture.height, null);
+                // Blue first in memory, like every picture of the X server.
+                frames[i].getData().asIntBuffer().put(picture.argb);
+                ends[i] = end += Math.max(MINIMUM_DELAY, picture.delay);
+            }
+        }
+
+        public Drawable frame(long time) {
+            if (frames.length == 1) return frames[0];
+            int now = (int)(time % ends[ends.length - 1]), i = 0;
+            while (ends[i] <= now) i++;
+            return frames[i];
+        }
+
+        public int untilNext(long time) {
+            int now = (int)(time % ends[ends.length - 1]), i = 0;
+            while (ends[i] <= now) i++;
+            return ends[i] - now;
+        }
+    }
 
     private PointerShapes(Bitmap sheet) {
         this.sheet = sheet;
@@ -52,7 +95,7 @@ public class PointerShapes {
 
     public static int getStyle(Context context) {
         int style = PreferenceManager.getDefaultSharedPreferences(context).getInt(PREFERENCE, WHITE);
-        return style < WHITE || style > OLD ? WHITE : style;
+        return style < WHITE || style > OWN ? WHITE : style;
     }
 
     public static void setStyle(Context context, int style) {
@@ -67,7 +110,13 @@ public class PointerShapes {
         // The shader blends plain colours itself.
         options.inPremultiplied = false;
         Bitmap sheet = BitmapFactory.decodeResource(context.getResources(), R.drawable.deck_cursors, options);
-        return sheet != null ? new PointerShapes(sheet) : null;
+        if (sheet == null) return null;
+        PointerShapes shapes = new PointerShapes(sheet);
+        if (getStyle(context) == OWN) for (int i = 0; i < COUNT; i++) {
+            List<PointerFiles.Picture> pictures = OwnPointers.load(context, i);
+            if (pictures != null) shapes.own[i] = new Own(pictures);
+        }
+        return shapes;
     }
 
     /** White keeps the colour chosen in the settings. */
@@ -117,6 +166,11 @@ public class PointerShapes {
             }
         }
         return best;
+    }
+
+    /** Null where the built-in picture is to be used. */
+    public Own own(int shape) {
+        return own[shape];
     }
 
     public Drawable picture(int shape) {

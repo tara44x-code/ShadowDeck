@@ -28,6 +28,30 @@ for x in 32 64; do
 done
 echo "Trainer patches reach translated code"
 
+# Trainers that load a library into the game use their own address of LoadLibrary. In Android's smaller address space
+# Wine cannot give a library the same address everywhere, unless its range is moved (AddressFix).
+gcc -O1 -mno-outline-atomics -shared -fPIC -nostdlib ci/lab/lowspace.c -o /tmp/lowspace.so || exit 1
+javac -d /tmp/fix app/src/main/java/com/winlator/deck/AddressFix.java || exit 1
+SERVER="$ROOT/opt/wine/bin/wineserver"; cp "$SERVER" /tmp/server.org
+low() { env LD_LIBRARY_PATH="$ROOT/usr/lib" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" LD_PRELOAD=/tmp/lowspace.so timeout 180 "$ROOT/usr/local/bin/box64" "$@"; }
+for x in 64 32; do
+  a=$([ $x = 64 ] && echo x86_64 || echo i686)
+  for f in loadgame loadtrainer; do $a-w64-mingw32-gcc -O1 -static ci/lab/$f.c -o "$PREFIX/drive_c/$f$x.exe" || exit 1; done
+done
+load() {
+  low "$ROOT/opt/wine/bin/wineserver" -k; sleep 2
+  $1-w64-mingw32-gcc -shared -O1 -static ci/lab/loadprobe.c -o "$PREFIX/drive_c/loadprobe.dll" || exit 1
+  ( low "$W" cmd /c "C:\\loadgame$2.exe" & sleep 2; low "$W" cmd /c "C:\\loadtrainer$2.exe"; wait ) 2>&1 | tr -d '\r' | tee /tmp/load.txt
+}
+echo "--- before"; load x86_64 64; 
+grep -q 'LOAD ok, game alive' /tmp/load.txt && { echo "The test no longer imitates Android"; exit 1; }
+low "$ROOT/opt/wine/bin/wineserver" -k; sleep 2
+java -cp /tmp/fix com.winlator.deck.AddressFix "$SERVER" on || { echo "wineserver was not changed"; exit 1; }
+echo "--- after"; load x86_64 64; grep -q 'LOAD ok, game alive' /tmp/load.txt || { echo "The library did not get into the game"; exit 1; }
+echo "--- 32-bit"; load i686 32; grep -q 'LOAD ok, game alive' /tmp/load.txt || { echo "32-bit: the library did not get into the game"; exit 1; }
+low "$ROOT/opt/wine/bin/wineserver" -k; sleep 2
+java -cp /tmp/fix com.winlator.deck.AddressFix "$SERVER" off && cmp "$SERVER" /tmp/server.org || { echo "wineserver did not come back"; exit 1; }
+
 # Choosing an older DirectX hides the newer libraries.
 x86_64-w64-mingw32-gcc -O1 -static ci/lab/dxload.c -o "$PREFIX/drive_c/dxload.exe" || exit 1
 unset BOX64_DYNAREC_CALLRET

@@ -272,4 +272,93 @@ public class DeckTest {
         }
         assertEquals(0, SaveBackup.restore(evil, drives, one));
     }
+
+    private static java.nio.ByteBuffer little(int size) {
+        return java.nio.ByteBuffer.allocate(size).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+    }
+
+    /** side x side pixels, the first row in color, the rest hidden. */
+    private static byte[] cursor(int side, int bits, int color, int hotX, int hotY) {
+        int row = (side * bits + 31) / 32 * 4, maskRow = (side + 31) / 32 * 4, palette = bits == 1 ? 8 : 0, size = 40 + palette + (row + maskRow) * side;
+        java.nio.ByteBuffer out = little(22 + size);
+        out.putShort((short)0).putShort((short)2).putShort((short)1);
+        out.put((byte)side).put((byte)side).put((byte)0).put((byte)0).putShort((short)hotX).putShort((short)hotY).putInt(size).putInt(22);
+        out.putInt(40).putInt(side).putInt(side * 2).putShort((short)1).putShort((short)bits).position(22 + 40);
+        if (bits == 1) out.putInt(0).putInt(color & 0xffffff);
+        for (int y = side - 1; y >= 0; y--) for (int x = 0; x < row; x += 4) out.putInt(y > 0 ? 0 : bits == 32 ? color : -1);
+        for (int y = side - 1; y >= 0; y--) for (int x = 0; x < maskRow; x += 4) out.putInt(y > 0 ? -1 : 0);
+        return out.array();
+    }
+
+    @Test
+    public void windowsPointersAreRead() throws Exception {
+        for (int bits : new int[]{1, 32}) {
+            List<PointerFiles.Picture> pictures = PointerFiles.read(cursor(32, bits, 0xffff8000, 5, 7));
+            assertEquals(1, pictures.size());
+            PointerFiles.Picture picture = pictures.get(0);
+            assertEquals(32, picture.width);
+            assertEquals(5, picture.hotX);
+            assertEquals(7, picture.hotY);
+            assertEquals(0xffff8000, picture.argb[31]);
+            assertEquals(0, picture.argb[32] >>> 24);
+
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            PointerFiles.write(pictures, out);
+            PointerFiles.Picture back = PointerFiles.load(new java.io.ByteArrayInputStream(out.toByteArray())).get(0);
+            assertArrayEquals(picture.argb, back.argb);
+            assertEquals(7, back.hotY);
+        }
+        assertTrue(PointerFiles.read(new byte[]{0, 0, 2, 0, 1, 0, 1}).isEmpty());
+        assertTrue(PointerFiles.read("hello, this is no pointer".getBytes("UTF-8")).isEmpty());
+
+        byte[] red = cursor(32, 32, 0xffff0000, 1, 2), blue = cursor(32, 32, 0xff0000ff, 1, 2);
+        java.nio.ByteBuffer ani = little(12 + 44 + 20 + 12 + 2 * 8 + red.length + blue.length);
+        ani.put("RIFF".getBytes()).putInt(ani.capacity() - 8).put("ACON".getBytes());
+        ani.put("anih".getBytes()).putInt(36).putInt(36).putInt(2).putInt(3).putInt(0).putInt(0).putInt(0).putInt(0).putInt(6).putInt(1);
+        ani.put("seq ".getBytes()).putInt(12).putInt(0).putInt(1).putInt(0);
+        ani.put("LIST".getBytes()).putInt(4 + 16 + red.length + blue.length).put("fram".getBytes());
+        ani.put("icon".getBytes()).putInt(red.length).put(red).put("icon".getBytes()).putInt(blue.length).put(blue);
+        List<PointerFiles.Picture> steps = PointerFiles.read(ani.array());
+        assertEquals(3, steps.size());
+        assertEquals(0xffff0000, steps.get(0).argb[0]);
+        assertEquals(0xff0000ff, steps.get(1).argb[0]);
+        assertEquals(0xffff0000, steps.get(2).argb[0]);
+        assertEquals(100, steps.get(1).delay);
+    }
+
+    @Test
+    public void pointerNames() throws Exception {
+        String[] names = {"aero_arrow.cur", "aero_link.cur", "Text Select.ani", "aero_busy.ani", "Working in Background.ani", "Horizontal Resize.cur", "aero_ns.cur", "Diagonal Resize 1.cur", "aero_nesw.cur", "Move.cur", "Precision Select.cur", "Unavailable.cur", "Help Select.cur", "pack/Normal.cur", "Handwriting.cur", "Alternate Select.cur", "size_ew.cur"};
+        int[] shapes = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, -1, -1, 5};
+        for (int i = 0; i < names.length; i++) assertEquals(names[i], shapes[i], PointerFiles.shapeOf(names[i]));
+        java.util.HashMap<String, Integer> named = PointerFiles.readInf("[Strings]\r\npointer = \"A one.cur\"\r\nlink=\"b.ani\"\r\nunavailiable = \"c.cur\"\r\ndgn2=\"d.cur\"\r\n".getBytes("UTF-8"));
+        assertEquals(Integer.valueOf(0), named.get("a one.cur"));
+        assertEquals(Integer.valueOf(1), named.get("b.ani"));
+        assertEquals(Integer.valueOf(11), named.get("c.cur"));
+        assertEquals(Integer.valueOf(8), named.get("d.cur"));
+        java.util.HashMap<String, Integer> line = PointerFiles.readInf("HKCU,\"Control Panel\\Cursors\\Schemes\",\"X\",,\"%10%\\Cursors\\1.cur,%10%\\Cursors\\2.cur,%10%\\Cursors\\3.ani,%10%\\Cursors\\4.ani\"".getBytes("UTF-8"));
+        assertEquals(Integer.valueOf(0), line.get("1.cur"));
+        assertEquals(Integer.valueOf(12), line.get("2.cur"));
+        assertEquals(Integer.valueOf(4), line.get("3.ani"));
+        assertEquals(Integer.valueOf(3), line.get("4.ani"));
+    }
+
+    @Test
+    public void wineserverRangeMovesAndComesBack() throws Exception {
+        java.io.File file = java.io.File.createTempFile("wineserver", "");
+        byte[] data = new byte[200];
+        byte[] code = {0x48, (byte)0xbe, 0, 0, 0, 0, 0, 0x10, 0, 0, 0x48, (byte)0xbf, 0, 0, 0, 0, 0, 0x60, 0, 0};
+        System.arraycopy(code, 0, data, 77, code.length);
+        java.nio.file.Files.write(file.toPath(), data);
+        assertTrue(AddressFix.apply(file, true));
+        byte[] moved = java.nio.file.Files.readAllBytes(file.toPath());
+        // Below what an Android process can reach.
+        assertEquals(0x1000000000L, java.nio.ByteBuffer.wrap(moved).order(java.nio.ByteOrder.LITTLE_ENDIAN).getLong(77 + 12));
+        assertTrue(AddressFix.apply(file, true));
+        assertTrue(AddressFix.apply(file, false));
+        assertArrayEquals(data, java.nio.file.Files.readAllBytes(file.toPath()));
+        java.nio.file.Files.write(file.toPath(), new byte[200]);
+        assertTrue(!AddressFix.apply(file, true));
+        assertArrayEquals(new byte[200], java.nio.file.Files.readAllBytes(file.toPath()));
+    }
 }

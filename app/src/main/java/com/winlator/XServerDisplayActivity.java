@@ -70,6 +70,7 @@ import com.winlator.deck.GyroController;
 import com.winlator.deck.GyroSettings;
 import com.winlator.deck.PerfMeter;
 import com.winlator.deck.PointerShapes;
+import com.winlator.deck.AddressFix;
 import com.winlator.deck.DirectX;
 import com.winlator.deck.GameFixes;
 import com.winlator.deck.QuickPanel;
@@ -157,6 +158,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private PerfMeter perfMeter;
     private QuickPanel quickPanel;
     private boolean uiTest = false;
+    /** The game started before a trainer was chosen, see AddressFix. */
+    private boolean trainerNeedsRestart = false;
     private boolean trainerSynced = false;
 
     @Override
@@ -599,6 +602,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 GameFixes.apply(shortcut);
                 DirectX.apply(shortcut, envVars);
             }
+            // Only games with a trainer: everything else keeps running exactly as before.
+            boolean hasTrainer = shortcut != null && TrainerStore.file(shortcut) != null;
+            AddressFix.apply(new File(rootPath+rootFS.getWinePath()+"/bin/wineserver"), hasTrainer);
+            trainerNeedsRestart = !hasTrainer;
         }
 
         environment = new XEnvironment(this, rootFS);
@@ -820,6 +827,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (file == null) return;
         if (!file.isFile()) {
             AppUtils.showToast(this, R.string.deck_trainer_missing);
+            return;
+        }
+        if (trainerNeedsRestart && TrainerStore.isWide(file)) {
+            // Chosen while the game was running: the shared addresses it may need come with the next start.
+            trainerNeedsRestart = false;
+            AppUtils.showToast(this, R.string.deck_trainer_restart);
             return;
         }
         // A trainer picked from a new SD card brings a drive letter Wine has not seen yet.

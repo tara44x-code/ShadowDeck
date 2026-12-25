@@ -195,6 +195,36 @@ for name in ('Fire', 'Ice'): tap(name); time.sleep(5); shot('61-appearance-' + n
 scroll_to('Neon'); tap('Neon'); time.sleep(1); tap('PC black'); time.sleep(1); tap('Neon'); scroll_to('A picture from the gallery'); shot('62-pointer-wallpaper')
 tap('Windows wallpaper 2'); wait('A picture from the gallery'); shot('63-wallpaper-chosen'); no_crash('appearance')
 if 'wallpaper-5' not in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('Wallpaper was not stored')
+
+# Real files through the system's picker: an own wallpaper and a pack of own pointers.
+import struct, zipfile
+from PIL import Image, ImageDraw
+def cur(draw, hot=(2, 2), side=48):
+    im = Image.new('RGBA', (side, side)); draw(ImageDraw.Draw(im)); px = im.load()
+    body = struct.pack('<IiiHHIIiiII', 40, side, side * 2, 1, 32, 0, 0, 0, 0, 0, 0) + b''.join(bytes((px[x, y][2], px[x, y][1], px[x, y][0], px[x, y][3])) for y in range(side - 1, -1, -1) for x in range(side)) + b'\0' * (((side + 31) // 32) * 4 * side)
+    return struct.pack('<HHH', 0, 2, 1) + struct.pack('<BBBBHHII', side, side, 0, 0, hot[0], hot[1], len(body), 22) + body
+def chunk(name, data): return name + struct.pack('<I', len(data)) + data + b'\0' * (len(data) % 2)
+arrow = cur(lambda d: d.polygon([(2, 2), (2, 40), (14, 30), (34, 30)], fill=(255, 0, 200, 255), outline=(255, 255, 0, 255)))
+spin = [chunk(b'icon', cur(lambda d: d.pieslice([6, 6, 42, 42], k * 90, k * 90 + 200, fill=(0, 160, 255, 255)), (24, 24))) for k in range(4)]
+ani = b'ACON' + chunk(b'anih', struct.pack('<9I', 36, 4, 4, 0, 0, 0, 0, 8, 1)) + chunk(b'LIST', b'fram' + b''.join(spin))
+with zipfile.ZipFile('mypointers.zip', 'w') as z:
+    z.writestr('pack/first.cur', arrow); z.writestr('pack/second.ani', chunk(b'RIFF', ani)); z.writestr('pack/install.inf', '[Strings]\r\npointer = "first.cur"\r\nbusy = "second.ani"\r\n')
+Image.radial_gradient('L').resize((1600, 1000)).convert('RGB').point(lambda v: min(255, v + 40)).save('mywall.png')
+for f in ('mypointers.zip', 'mywall.png'):
+    sh('push', f, '/sdcard/Download/' + f); sh('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + f)
+def choose_file(name):
+    time.sleep(4); shot('75-picker-' + name)
+    if not find(name): tap('Show roots'); time.sleep(2); tap('Downloads'); time.sleep(3)
+    tap(name)
+scroll_to('A picture from the gallery'); tap('A picture from the gallery'); choose_file('mywall.png'); wait('A picture from the gallery', 40); time.sleep(2); shot('76-own-wallpaper'); no_crash('own wallpaper')
+if not sh('shell', f'ls /data/data/{PKG}/files/rootfs/home/xuser-1/.config/user-wallpaper.png', check=False).strip() or 'wallpaper-5' in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('The own wallpaper was not taken')
+tap('Windows wallpaper 3'); time.sleep(1)
+for _ in range(6):
+    if find('My pointers'): break
+    sh('shell', 'input', 'swipe', '800', '400', '800', '700', '300'); time.sleep(1)
+tap('My pointers'); choose_file('mypointers.zip'); wait('My pointers', 40); time.sleep(3); shot('77-own-pointers'); no_crash('own pointers')
+pointers = sh('shell', f'ls /data/data/{PKG}/files/pointers').decode().split(); print('pointers', pointers)
+if pointers != ['0.pointer', '3.pointer']: raise SystemExit('The own pointers were not taken')
 sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1'); card(); wait('Tap again to play'); time.sleep(5); shot('64-chosen-ice')
 
 # Saves: back up, lose one, change one, restore; Windows' own files stay out.

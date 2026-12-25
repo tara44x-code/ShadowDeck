@@ -9,6 +9,7 @@ public class CursorMaterial extends ShaderMaterial {
         public final Uniform texture = new Uniform("texture");
         public final Uniform backColor = new Uniform("backColor");
         public final Uniform foreColor = new Uniform("foreColor");
+        public final Uniform ownColors = new Uniform("ownColors");
     }
 
     @Override
@@ -35,13 +36,14 @@ public class CursorMaterial extends ShaderMaterial {
             "uniform sampler2D cursorTexture;",
             "uniform vec3 backColor;",
             "uniform vec3 foreColor;",
+            "uniform float ownColors;",
             "in vec2 vUV;",
 
             "layout(location = 0) out vec4 outFragColor;",
 
             "void main() {",
                 "vec4 texelColor = texture(cursorTexture, vUV);",
-                "outFragColor = vec4(mix(foreColor, backColor, texelColor.r), texelColor.a);",
+                "outFragColor = vec4(mix(mix(foreColor, backColor, texelColor.r), texelColor.rgb, ownColors), texelColor.a);",
             "}"
         );
     }

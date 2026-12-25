@@ -240,4 +240,11 @@
     <string name="deck_new_runtimes_text">‏DirectX وVisual C++‎ داخل التطبيق، والباقي تثبته من صفحة واحدة.</string>
     <string name="deck_new_update">التحديث من داخل التطبيق</string>
     <string name="deck_new_update_text">يبحث عن الإصدار الجديد وينزله ويثبته من القائمة.</string>
+    <string name="deck_pointer_own">مؤشراتي</string>
+    <string name="deck_pointer_pick">أضف مؤشراتي من الجهاز (ZIP أو CUR أو ANI أو PNG)</string>
+    <string name="deck_pointer_tap">اضغط على أي شكل لاختيار ملف له وحده.</string>
+    <string name="deck_pointer_added">تمت إضافة المؤشرات: %1$d</string>
+    <string name="deck_pointer_unknown">لم أجد مؤشرات فيما اخترته.</string>
+    <string name="deck_pointer_zip_only">لا يمكن فتح هذا الملف المضغوط. فك ضغطه واختر الملفات نفسها، أو استخدم ZIP.</string>
+    <string name="deck_trainer_restart">أغلق اللعبة وشغلها من جديد ليعمل الترينر معها. أو اضغط تشغيل مرة أخرى لتجربته الآن.</string>
 </resources>

@@ -231,10 +231,10 @@ public abstract class DeckUi {
         for (int i = 0; i < chips.getChildCount(); i++) {
             TextView chip = (TextView)chips.getChildAt(i);
             boolean active = i == selected;
-            chip.setTextColor(active ? NEON : TEXT_DIM);
+            chip.setTextColor(active ? 0xfff0e6ff : TEXT_DIM);
             chip.setSelected(active);
-            Drawable normal = box(context, active ? 0xff24135c : SURFACE_HIGH, active ? NEON : EDGE, 11, active ? 1.5f : 1);
-            chip.setBackground(pressable(context, normal, box(context, active ? 0xff24135c : SURFACE_HIGH, 0xffffffff, 11, 2), 11));
+            Drawable normal = box(context, active ? 0xff3a1c8c : SURFACE_HIGH, active ? NEON : EDGE, 11, active ? 1.5f : 1);
+            chip.setBackground(pressable(context, normal, box(context, active ? 0xff3a1c8c : SURFACE_HIGH, 0xffffffff, 11, 2), 11));
         }
     }
 }

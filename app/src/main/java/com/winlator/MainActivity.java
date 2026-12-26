@@ -278,6 +278,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         boolean own = fragment.getClass().getName().startsWith("com.winlator.deck.");
         wavesView.setVisibility(own || darkTheme ? View.VISIBLE : View.INVISIBLE);
         wavesView.setDim(!(fragment instanceof LibraryFragment));
+        // The library puts its logo there itself.
+        if (!(fragment instanceof LibraryFragment) && getSupportActionBar() != null) getSupportActionBar().setLogo(null);
 
         FragmentManager fragmentManager = getSupportFragmentManager();
         fragmentManager.beginTransaction()

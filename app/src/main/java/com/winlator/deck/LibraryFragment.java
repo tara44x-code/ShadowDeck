@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Outline;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
@@ -16,8 +17,10 @@ import android.text.SpannableString;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.style.ForegroundColorSpan;
+import android.text.style.ImageSpan;
 import android.text.style.RelativeSizeSpan;
 import android.util.LruCache;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -76,11 +79,15 @@ public class LibraryFragment extends Fragment {
     /** Path of the game with the living frame. A second tap starts it. */
     private String selected;
     private int effect;
+    private Drawable screenIcon;
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         activity = (MainActivity)requireActivity();
+        screenIcon = activity.getDrawable(R.drawable.deck_screen);
+        int iconSize = DeckUi.dp(activity, 16);
+        screenIcon.setBounds(0, 0, iconSize, iconSize);
         LinearLayout root = DeckUi.column(activity);
         root.addView(createHeader());
 
@@ -120,13 +127,6 @@ public class LibraryFragment extends Fragment {
         text.setSpan(new ForegroundColorSpan(0xffffffff), 0, from, 0);
         text.setSpan(new ForegroundColorSpan(0xffb77bff), from, text.length(), 0);
         return text;
-    }
-
-    @Override
-    public void onPause() {
-        super.onPause();
-        ActionBar actionBar = activity.getSupportActionBar();
-        if (actionBar != null) actionBar.setLogo(null);
     }
 
     @Override
@@ -391,7 +391,13 @@ public class LibraryFragment extends Fragment {
             boolean on = isSelected(game);
             int fps = GameStore.getFpsLimit(game);
             String size = game.getExtra("screenSize", game.container.getScreenSize()).replace("x", "×");
-            detail.setText(on ? activity.getString(R.string.deck_tap_again) : fps > 0 ? size+" · "+fps+" FPS" : size);
+            if (on) detail.setText(R.string.deck_tap_again);
+            else {
+                SpannableString line = new SpannableString("#  "+size+(fps > 0 ? " · "+fps+" FPS" : ""));
+                line.setSpan(new ImageSpan(screenIcon, ImageSpan.ALIGN_BASELINE), 0, 1, 0);
+                detail.setText(line);
+            }
+            detail.setTextDirection(on ? View.TEXT_DIRECTION_FIRST_STRONG : View.TEXT_DIRECTION_LTR);
             frame.show(on ? effect : FramePainter.NONE);
             // Above its neighbours, so that they do not cut the flames.
             itemView.setTranslationZ(on ? DeckUi.dp(activity, 4) : 0);
@@ -430,7 +436,7 @@ public class LibraryFragment extends Fragment {
 
             LinearLayout caption = DeckUi.column(activity);
             caption.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xfa070419, 0xd9080520, 0x00080520}));
-            int padding = DeckUi.dp(activity, 12);
+            int padding = DeckUi.dp(activity, 8);
             caption.setPadding(padding, DeckUi.dp(activity, 34), padding, DeckUi.dp(activity, 11));
             TextView title = DeckUi.text(activity, "", 16, DeckUi.TEXT, true);
             title.setGravity(Gravity.CENTER);
@@ -439,11 +445,11 @@ public class LibraryFragment extends Fragment {
             TextView detail = DeckUi.text(activity, "", 14, DeckUi.GOOD, true);
             detail.setGravity(Gravity.CENTER);
             detail.setMaxLines(1);
-            icon(detail, R.drawable.deck_screen, false);
+            // Smaller on narrow cards instead of cut off.
+            detail.setAutoSizeTextTypeUniformWithConfiguration(8, 14, 1, TypedValue.COMPLEX_UNIT_SP);
             caption.addView(title, DeckUi.fill(activity, 0));
             LinearLayout.LayoutParams detailParams = DeckUi.fill(activity, 5);
-            detailParams.width = ViewGroup.LayoutParams.WRAP_CONTENT;
-            detailParams.gravity = Gravity.CENTER_HORIZONTAL;
+            detailParams.height = DeckUi.dp(activity, 22);
             caption.addView(detail, detailParams);
             inner.addView(caption, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
 

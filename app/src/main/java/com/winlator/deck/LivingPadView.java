@@ -71,8 +71,8 @@ public class LivingPadView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float seconds = (SystemClock.uptimeMillis() % 3600000) / 1000f, density = getResources().getDisplayMetrics().density;
-        float width = Math.min(getWidth() * 0.80f, getHeight() * 0.86f * body.getWidth() / body.getHeight()), height = width * body.getHeight() / body.getWidth();
-        float middleX = getWidth() * 0.5f, middleY = getHeight() * 0.5f + (float)Math.sin(seconds * 1.5f) * 4 * density;
+        float width = Math.min(getWidth() * 0.80f, (getHeight() - getPaddingTop()) * 0.86f * body.getWidth() / body.getHeight()), height = width * body.getHeight() / body.getWidth();
+        float middleX = getWidth() * 0.5f, middleY = (getHeight() + getPaddingTop()) * 0.5f + (float)Math.sin(seconds * 1.5f) * 4 * density;
         float breath = 0.5f + 0.5f * (float)Math.sin(seconds * 2.3f);
         int colour = colour(seconds, 0.72f);
 
@@ -89,13 +89,13 @@ public class LivingPadView extends View {
         canvas.rotate((float)Math.sin(seconds * 1.1f) * 2.2f, middleX, middleY);
         place.set(middleX - width / 2, middleY - height / 2, middleX + width / 2, middleY + height / 2);
         canvas.drawBitmap(body, null, place, picture);
-        light.setColorFilter(tint(colour, 0.55f + 0.30f * breath));
+        light.setColorFilter(tint(colour, 0.95f + 0.35f * breath));
         canvas.drawBitmap(lights, null, place, light);
 
         // The band: the lights once more at full power, kept only where it passes.
         float at = seconds * 0.55f % 1 * 1.9f - 0.7f;
         int layer = canvas.saveLayer(place, null);
-        light.setColorFilter(tint(colour(seconds, 0.38f), 1.25f));
+        light.setColorFilter(tint(colour(seconds, 0.25f), 1.6f));
         canvas.drawBitmap(lights, null, place, light);
         canvas.drawBitmap(lights, null, place, light);
         move.setScale(width * 0.45f, width * 0.45f);

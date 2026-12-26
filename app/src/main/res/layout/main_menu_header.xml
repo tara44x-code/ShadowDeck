@@ -2,5 +2,6 @@
 <com.winlator.deck.LivingPadView
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="196dp"
+    android:layout_height="222dp"
+    android:paddingTop="34dp"
     android:layout_marginBottom="6dp" />

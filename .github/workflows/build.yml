@@ -59,6 +59,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ShadowDeck-apk, path: ShadowDeck.apk }
 
+  # Microsoft's shader compiler under Box64, with every preset of the app.
+  shader-compiler:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: corretto, java-version: '17' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 >/dev/null
+      - run: bash ci/shader-check.sh
+
   # The relocated glibc, Box64 and Wine must really start from the new directory.
   wine-arm64:
     runs-on: ubuntu-24.04-arm
@@ -128,7 +138,7 @@ jobs:
   # A tag becomes a public download only after every check above has passed.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, sign, wine-arm64, trainer-window, protected-trainer, emulator]
+    needs: [build, sign, wine-arm64, shader-compiler, trainer-window, protected-trainer, emulator]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

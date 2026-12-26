@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Display;
 import android.view.KeyEvent;
 import android.view.Menu;
@@ -75,6 +76,7 @@ import com.winlator.deck.DirectX;
 import com.winlator.deck.GameFixes;
 import com.winlator.deck.QuickPanel;
 import com.winlator.deck.SessionLog;
+import com.winlator.deck.ShaderLibraries;
 import com.winlator.deck.TrainerStore;
 import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.inputcontrols.ExternalController;
@@ -540,6 +542,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             container.putExtra("wincomponents", wincomponents);
             containerDataChanged = true;
         }
+        repairShaderLibraries();
 
         String desktopTheme = container.getDesktopTheme();
         String appliedTheme = desktopTheme+","+xServer.screenInfo+","+WineThemeManager.REVISION;
@@ -594,6 +597,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
             envVars.putAll(container.getEnvVars());
             if (shortcut != null) envVars.putAll(shortcut.getExtra("envVars"));
+            if (usesMicrosoftDirect3D()) envVars.put("WINEDLLOVERRIDES", ShaderLibraries.overrides(envVars.get("WINEDLLOVERRIDES")));
             if (sessionLog != null) sessionLog.applyEnvVars(envVars);
             if (!envVars.has("WINEESYNC")) envVars.put("WINEESYNC", "1");
 
@@ -1108,6 +1112,22 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 break;
         }
         return true;
+    }
+
+    private boolean usesMicrosoftDirect3D() {
+        return wincomponents != null && wincomponents.contains("direct3d=1");
+    }
+
+    private void repairShaderLibraries() {
+        File windowsDir = new File(rootFS.getRootDir(), RootFS.WINEPREFIX+"/drive_c/windows");
+        String damaged = ShaderLibraries.damaged(windowsDir), report = damaged.isEmpty() ? "Microsoft's" : "not Microsoft's: "+damaged;
+        if (!damaged.isEmpty() && usesMicrosoftDirect3D()) {
+            TarCompressorUtils.extract(TarCompressorUtils.Type.ZSTD, this, "wincomponents/direct3d.tzst", windowsDir);
+            String left = ShaderLibraries.damaged(windowsDir);
+            report += left.isEmpty() ? " | repaired" : " | still not repaired: "+left;
+        }
+        Log.i("ShadowDeck", "Shader libraries: "+report);
+        if (sessionLog != null) sessionLog.call("Shader libraries: "+report+" | "+wincomponents);
     }
 
     private void extractWinComponentFiles() {

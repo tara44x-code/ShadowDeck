@@ -384,4 +384,22 @@ public class DeckTest {
             for (float t = 0; t < 200; t += 7) assertTrue(WavePainter.slide(i, t) >= 0 && WavePainter.slide(i, t) <= 1);
         }
     }
+
+    @Test
+    public void wineShaderLibrariesAreFound() throws Exception {
+        java.io.File windows = java.nio.file.Files.createTempDirectory("windows").toFile();
+        byte[] wine = new byte[256], microsoft = new byte[256];
+        wine[0] = microsoft[0] = 'M';
+        wine[1] = microsoft[1] = 'Z';
+        System.arraycopy("Wine builtin DLL".getBytes(), 0, wine, 0x40, 16);
+        for (String folder : new String[]{"system32", "syswow64"}) {
+            new java.io.File(windows, folder).mkdirs();
+            for (String name : ShaderLibraries.overrides("").split("=")[0].split(",")) java.nio.file.Files.write(new java.io.File(windows, folder+"/"+name+".dll").toPath(), microsoft);
+        }
+        assertEquals("", ShaderLibraries.damaged(windows));
+        java.nio.file.Files.write(new java.io.File(windows, "syswow64/d3dcompiler_43.dll").toPath(), wine);
+        assertTrue(new java.io.File(windows, "system32/d3dx9_43.dll").delete());
+        assertEquals("syswow64/d3dcompiler_43 system32/d3dx9_43", ShaderLibraries.damaged(windows));
+        assertTrue(ShaderLibraries.overrides("mscoree=d").startsWith("mscoree=d;d3dcompiler_33,"));
+    }
 }

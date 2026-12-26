@@ -342,10 +342,16 @@ sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/c
 # Launch: ARM Linux binaries cannot run under this x86 emulator, so only the Android side is checked here.
 b = find('تشغيل', exact=False)
 sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+# A shader library replaced by Wine's own copy has to be put back before the game starts.
+library = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/windows/syswow64/d3dcompiler_43.dll'
+sh('shell', f'cp /data/data/{PKG}/files/rootfs/opt/wine/lib/wine/i386-windows/d3dcompiler_43.dll {library}'); size = lambda: int(sh('shell', f'stat -c %s {library}').decode())
+print('shader library, damaged:', size()); damaged = size()
 wait('اضغط مرة ثانية للتشغيل'); time.sleep(4); shot('73-arabic-chosen'); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
 time.sleep(12); shot('26-launch'); no_crash('launch')
 if 'exePath' not in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(): raise SystemExit('Game entry damaged by launch')
 time.sleep(15); shot('27-later'); no_crash('launch, later')
+print(sh('shell', 'logcat -d -s ShadowDeck', check=False).decode()[-600:]); print('shader library, after the start:', size())
+if size() == damaged or size() != 2106216: raise SystemExit('The shader library was not repaired')
 # Tomb Raider starts with DirectX 9 unless the player says otherwise.
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('إضافة لعبة')
 tap('إضافة لعبة'); tap('Tomb Raider GOTY'); tap('TombRaider.exe'); time.sleep(2)

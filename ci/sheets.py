@@ -1,12 +1,12 @@
 """Prints small contact sheets of the screenshots as base64, so they can be reviewed from the log alone."""
 import base64, glob, io, os
 from PIL import Image
-files = [f for f in sorted(glob.glob('shots/*.png')) if os.path.basename(f)[:3] == 'dx-' or os.path.basename(f)[:2] in ('00', '26', '30', '60', '61', '62', '63', '64', '66', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78') or 'FAIL' in f or 'CRASH' in f]
+files = [f for f in sorted(glob.glob('shots/*.png')) if os.path.basename(f)[:3] == 'dx-' or os.path.basename(f)[:2] in ('00', '21', '22', '24', '26', '60', '80', '81', '61', '62', '63', '64', '66', '69', '70', '71', '72', '73', '74', '75', '76', '77', '78') or 'FAIL' in f or 'CRASH' in f]
 for start in range(0, len(files), 6):
     group = files[start:start + 6]
     sheet = Image.new('RGB', (1608, 504 * ((len(group) + 1) // 2)))
     for i, f in enumerate(group):
-        sheet.paste(Image.open(f).convert('RGB').resize((800, 500)), (i % 2 * 804, i // 2 * 504))
+        shot = Image.open(f).convert('RGB'); shot.thumbnail((800, 500)); sheet.paste(shot, (i % 2 * 804, i // 2 * 504))
     out = io.BytesIO(); sheet.save(out, 'WEBP', quality=60)
     data = base64.b64encode(out.getvalue()).decode()
     print('SHEET', start // 6, ' '.join(map(os.path.basename, group)))

@@ -57,12 +57,12 @@ public class AppearanceFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         activity = (MainActivity)requireActivity();
         ScrollView scroll = new ScrollView(activity);
-        scroll.setBackgroundColor(DeckUi.BACKGROUND);
         column = DeckUi.column(activity);
         int padding = DeckUi.dp(activity, 16);
         column.setPadding(padding, padding, padding, padding * 2);
         scroll.addView(column);
         addEffect();
+        addBackground();
         addPointer();
         addWallpaper();
         return scroll;
@@ -93,21 +93,27 @@ public class AppearanceFragment extends Fragment {
         card.setClipChildren(false);
         ImageView picture = new ImageView(activity);
         picture.setImageResource(R.drawable.deck_logo);
-        picture.setBackground(DeckUi.box(activity, DeckUi.SURFACE, 0xff1f7a30, 15, 1.5f));
+        picture.setBackground(DeckUi.box(activity, DeckUi.SURFACE, 0xff5a35c8, 15, 1.5f));
         int inset = DeckUi.dp(activity, 14);
         picture.setPadding(inset, inset, inset, inset);
         card.addView(picture, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         CoverEffect effect = new CoverEffect(activity, 15);
         effect.show(CoverEffect.getChoice(activity));
         card.addView(effect, CoverEffect.around(activity));
-        column.addView(DeckUi.chips(activity, CoverEffect.names(activity), CoverEffect.getChoice(activity), (index) -> {
-            CoverEffect.setChoice(activity, index);
-            effect.show(index);
+        column.addView(DeckUi.chips(activity, CoverEffect.names(activity), CoverEffect.indexOf(CoverEffect.getChoice(activity)), (index) -> {
+            CoverEffect.setChoice(activity, CoverEffect.ORDER[index]);
+            effect.show(CoverEffect.ORDER[index]);
         }), DeckUi.fill(activity, 10));
         stage.addView(card, new FrameLayout.LayoutParams(DeckUi.dp(activity, 150), DeckUi.dp(activity, 225), Gravity.CENTER));
         LinearLayout.LayoutParams params = DeckUi.fill(activity, 4);
         params.height = DeckUi.dp(activity, 270);
         column.addView(stage, params);
+    }
+
+    private void addBackground() {
+        addTitle(R.string.deck_background, R.string.deck_background_hint, 16);
+        String[] names = GyroSection.strings(activity, R.string.deck_background_moving, R.string.deck_background_still);
+        column.addView(DeckUi.chips(activity, names, WavesView.isStill(activity) ? 1 : 0, (index) -> activity.getWaves().setStill(index == 1)), DeckUi.fill(activity, 10));
     }
 
     private void addPointer() {

@@ -24,7 +24,9 @@ public class CoverEffect extends View {
     /** Three seconds per loop. */
     private static final int FRAMES = 60, FRAME_MS = 50;
     public static final int MARGIN = 16;
-    private static final int[] LINES = {0xff4cff5e, 0xff4cff5e, 0xffffa53a, 0xffcfeaff};
+    private static final int[] LINES = {0xffa566ff, 0xff4cff5e, 0xffffa53a, 0xffcfeaff, 0xffe0b060, 0xff6e6860, 0xffff6a20, 0xff8f90ff, 0xff1f78e8, 0xff9b5cff};
+    /** Order of the choices on the page. */
+    static final int[] ORDER = {FramePainter.NONE, FramePainter.SHADOW, FramePainter.SMOKE, FramePainter.FIRE, FramePainter.ICE, FramePainter.SAND, FramePainter.STONE, FramePainter.LAVA, FramePainter.LIGHTNING, FramePainter.WATER};
     private static final ArrayList<Loop> loops = new ArrayList<>();
     private static final ExecutorService painter = Executors.newFixedThreadPool(3, (task) -> {
         Thread thread = new Thread(task, "FramePainter");
@@ -56,8 +58,8 @@ public class CoverEffect extends View {
     }
 
     public static int getChoice(Context context) {
-        int choice = PreferenceManager.getDefaultSharedPreferences(context).getInt(PREFERENCE, FramePainter.SMOKE);
-        return choice < FramePainter.NONE || choice > FramePainter.ICE ? FramePainter.SMOKE : choice;
+        int choice = PreferenceManager.getDefaultSharedPreferences(context).getInt(PREFERENCE, FramePainter.SHADOW);
+        return choice < FramePainter.NONE || choice >= FramePainter.COUNT ? FramePainter.SHADOW : choice;
     }
 
     public static void setChoice(Context context, int effect) {
@@ -65,7 +67,13 @@ public class CoverEffect extends View {
     }
 
     static String[] names(Context context) {
-        return GyroSection.strings(context, R.string.deck_effect_none, R.string.deck_effect_smoke, R.string.deck_effect_fire, R.string.deck_effect_ice);
+        return GyroSection.strings(context, R.string.deck_effect_none, R.string.deck_effect_shadow, R.string.deck_effect_smoke, R.string.deck_effect_fire, R.string.deck_effect_ice,
+            R.string.deck_effect_sand, R.string.deck_effect_stone, R.string.deck_effect_lava, R.string.deck_effect_lightning, R.string.deck_effect_water);
+    }
+
+    static int indexOf(int effect) {
+        for (int i = 0; i < ORDER.length; i++) if (ORDER[i] == effect) return i;
+        return 0;
     }
 
     /** Fills the parent and sticks out of it; the parent and its parent must not clip their children. */

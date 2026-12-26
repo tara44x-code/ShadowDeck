@@ -361,4 +361,27 @@ public class DeckTest {
         assertTrue(!AddressFix.apply(file, true));
         assertArrayEquals(new byte[200], java.nio.file.Files.readAllBytes(file.toPath()));
     }
+
+    @Test
+    public void everyFrameEffectMoves() {
+        for (int effect = FramePainter.SMOKE; effect < FramePainter.COUNT; effect++) {
+            FramePainter painter = new FramePainter(effect, 120, 180, 12, 13, 0.8f);
+            int[] first = painter.paint(0, 60), later = painter.paint(20, 60);
+            int seen = 0, moved = 0;
+            for (int i = 0; i < first.length; i++) {
+                if (first[i] >>> 24 > 40) seen++;
+                if (first[i] != later[i]) moved++;
+            }
+            assertTrue("effect "+effect+" seen "+seen+" moved "+moved, seen > 500 && moved > 500);
+        }
+        assertEquals(FramePainter.COUNT, CoverEffect.ORDER.length);
+    }
+
+    @Test
+    public void wavesMeetAtTheirEnds() {
+        for (int i = 0; i < WavePainter.WAVES.length; i++) {
+            assertEquals(WavePainter.crest(i, 0), WavePainter.crest(i, 1), 0.0001f);
+            for (float t = 0; t < 200; t += 7) assertTrue(WavePainter.slide(i, t) >= 0 && WavePainter.slide(i, t) <= 1);
+        }
+    }
 }

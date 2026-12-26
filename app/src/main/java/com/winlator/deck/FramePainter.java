@@ -1,13 +1,17 @@
 package com.winlator.deck;
 
 /**
- * Paints what lives on the frame of the selected game: smoke running around it, flames or frost. Everything is
+ * Paints what lives on the frame of the selected game: smoke running around it, flames, frost, sand, stones and more. Everything is
  * worked out along the frame (s, once around) and across it (d, outwards), and every noise repeats both around the
  * frame and in time, so neither the picture nor the loop has a seam. Plain Java: tools/skins/FramePreview draws it too.
  */
 public class FramePainter {
-    public static final int NONE = 0, SMOKE = 1, FIRE = 2, ICE = 3;
-    private static final int FLAKES = 46, SPARKS = 16;
+    public static final int NONE = 0, SMOKE = 1, FIRE = 2, ICE = 3, SAND = 4, STONE = 5, LAVA = 6, LIGHTNING = 7, WATER = 8, SHADOW = 9;
+    public static final int COUNT = 10;
+    private static final int FLAKES = 46, SPARKS = 16, GRAINS = 420, FALLING = 130, PEBBLES = 26, DROPS = 40;
+    private static final float TURN = (float)Math.PI * 2;
+    /** Size of a stone in dp. */
+    private static final float ROCK = 9f;
 
     public final int width, height, margin;
     private final int effect;
@@ -130,7 +134,7 @@ public class FramePainter {
         int wide = cells(30), middle = cells(13), fine = cells(6);
         for (int i = 0; i < steps; i++) {
             float s = (float)i / steps;
-            if (effect == SMOKE) {
+            if (effect == SMOKE || effect == SHADOW) {
                 // Age of the smoke here: the source runs once around the frame per loop.
                 float age = phase - s;
                 age -= (float)Math.floor(age);
@@ -152,6 +156,31 @@ public class FramePainter {
                 second[i] = -unit * (ridge2 * ridge2 * ridge2 * step(0.2f, 0.8f, a2) * (3f + 5f * lift(s + 0.5f)) - (c - 0.5f) * 1.6f);
                 power[i] = 0.55f + 0.45f * noise(s * wide, phase * 2, wide, 2, 6);
             }
+            else if (effect == SAND) {
+                // Dunes that wander along the frame; the wind blows clockwise.
+                float a = noise(s * wide - phase * 2, 0.5f, wide, 1, 1), b = noise(s * middle - phase * 3, 0.5f, middle, 1, 2), c = noise(s * fine, 0.5f, fine, 1, 3) - 0.5f;
+                first[i] = unit * (0.8f + 4.2f * a * a + 2.2f * b + c * 0.9f);
+                second[i] = -unit * (0.8f + 2.6f * noise(s * wide - phase * 2, 0.5f, wide, 1, 4) + 1.4f * noise(s * middle, 0.5f, middle, 1, 5) + c * 0.7f);
+                power[i] = noise(s * wide - phase * 4, phase * 2, wide, 2, 6);
+            }
+            else if (effect == LIGHTNING) {
+                // The bolts jump to a new place every other picture and rest in between.
+                first[i] = unit * jagged(s, wide, middle, fine, phase * 30, 30, 1) * 9;
+                second[i] = unit * jagged(s, wide, middle, fine, phase * 24, 24, 11) * 7;
+                third[i] = unit * jagged(s, middle, fine, fine * 2, phase * 20, 20, 21) * 5;
+                float a = noise(s * 5 - phase * 5, phase * 6, 5, 6, 31), flash = hash((int)(phase * 30 + 0.001f), 91);
+                power[i] = step(0.30f, 0.62f, a) * (0.65f + 0.5f * flash);
+            }
+            else if (effect == WATER) {
+                float swell = (float)Math.sin((s * 7 - phase * 3) * TURN), chop = (float)Math.sin((s * 19 - phase * 5) * TURN + 2 * swell), rough = noise(s * fine, phase * 6, fine, 6, 1) - 0.5f;
+                first[i] = unit * (3.2f + 1.9f * swell + 0.9f * chop + rough * 1.6f);
+                second[i] = -unit * (2.4f + 1.3f * (float)Math.sin((s * 6 + phase * 2) * TURN) + 0.7f * (float)Math.sin((s * 17 - phase * 4) * TURN) + rough);
+                power[i] = 0.6f + 0.4f * swell;
+            }
+            else if (effect == STONE || effect == LAVA) {
+                // How hot the cracks are here.
+                power[i] = 0.55f + 0.75f * noise(s * wide, phase * 2, wide, 2, 6) * (0.7f + 0.3f * (float)Math.sin((phase * 2 + s * 2) * TURN));
+            }
             else {
                 float a = noise(s * wide, phase, wide, 1, 1) - 0.5f;
                 float still = noise(s * middle, 0.5f, middle, 1, 2), jag = noise(s * fine, 0.5f, fine, 1, 3) - 0.5f, breathe = noise(s * middle, phase * 2, middle, 2, 4) - 0.5f;
@@ -168,6 +197,25 @@ public class FramePainter {
         slopes(first, slopeFirst);
         slopes(second, slopeSecond);
         slopes(third, slopeThird);
+    }
+
+    /** Straight pieces between random points, as lightning goes; -1..1. */
+    private static float jagged(float s, int wide, int middle, int fine, float time, int period, int salt) {
+        float height = 0;
+        int[] cells = {wide, middle, fine};
+        float[] size = {0.5f, 0.32f, 0.18f};
+        int whole = (int)Math.floor(time + 0.001f), now = whole % period, next = (now + 1) % period;
+        float mix = clamp((time - whole) * 2 - 1);
+        for (int k = 0; k < 3; k++) {
+            float at = s * cells[k];
+            int i = (int)Math.floor(at);
+            float t = at - i;
+            int left = Math.floorMod(i, cells[k]), right = Math.floorMod(i + 1, cells[k]);
+            float old = hash(left, now * 7 + salt + k) * (1 - t) + hash(right, now * 7 + salt + k) * t;
+            float young = hash(left, next * 7 + salt + k) * (1 - t) + hash(right, next * 7 + salt + k) * t;
+            height += (old + (young - old) * mix - 0.5f) * 2 * size[k];
+        }
+        return height;
     }
 
     /** Flames climb: tall on the upper edge, short below. */
@@ -210,8 +258,12 @@ public class FramePainter {
             float edge = Math.min(Math.min(i % width, width - 1 - i % width), Math.min(i / width, height - 1 - i / width));
             float fade = clamp(edge / (unit * 4)) * step(reachIn, reachIn + 5 * unit, d);
             pixel[0] = pixel[1] = pixel[2] = pixel[3] = 0;
-            if (effect == SMOKE) smoke(s, d, x, y);
+            if (effect == SMOKE || effect == SHADOW) smoke(s, d, x, y);
             else if (effect == FIRE) fire(s, d);
+            else if (effect == SAND) sand(s, d, i);
+            else if (effect == STONE || effect == LAVA) rocks(s, d, x, y);
+            else if (effect == LIGHTNING) lightning(s, d);
+            else if (effect == WATER) water(s, d, x, y);
             else ice(s, d, y);
             float alpha = clamp(pixel[3]) * fade;
             if (alpha < 0.004f) continue;
@@ -219,7 +271,10 @@ public class FramePainter {
             pixels[i] = (int)(alpha * 255 + 0.5f) << 24 | level(pixel[0] * scale) << 16 | level(pixel[1] * scale) << 8 | level(pixel[2] * scale);
         }
         if (effect == ICE) flakes(pixels);
-        else if (effect == FIRE) sparks(pixels);
+        else if (effect == FIRE || effect == LAVA) sparks(pixels);
+        else if (effect == SAND) grains(pixels);
+        else if (effect == STONE) pebbles(pixels);
+        else if (effect == WATER) drops(pixels);
         return pixels;
     }
 
@@ -257,9 +312,17 @@ public class FramePainter {
         float low = Math.min(a, Math.min(b, c)), high = Math.max(a, Math.max(b, c)), size = Math.max(unit, high - low);
         float veil = step(low - unit, low + size * 0.3f, d) * step(high + unit, high - size * 0.3f, d) * (0.20f + 0.32f * (swirl + 0.5f));
         float head = (float)Math.exp(-age * 16);
+        float near = strong * head * 0.75f * (float)Math.exp(-Math.abs(d) / (1.6f * unit)), far = strong * 0.20f * (float)Math.exp(-Math.abs(d) / (6 * unit));
+        if (effect == SHADOW) {
+            // Violet where it is fresh, blue where it is old.
+            add(0.66f - 0.44f * age, 0.26f + 0.24f * age, 1f, strong * (lines * 0.78f + veil * 1.3f));
+            add(0.90f, 0.80f, 1f, near);
+            add(0.42f, 0.18f, 1f, far * 1.4f);
+            return;
+        }
         add(0.16f, 0.92f, 0.32f, strong * (lines * 0.72f + veil * 1.25f));
-        add(0.75f, 1f, 0.80f, strong * head * 0.75f * (float)Math.exp(-Math.abs(d) / (1.6f * unit)));
-        add(0.10f, 0.75f, 0.24f, strong * 0.20f * (float)Math.exp(-Math.abs(d) / (6 * unit)));
+        add(0.75f, 1f, 0.80f, near);
+        add(0.10f, 0.75f, 0.24f, far);
     }
 
     private void fire(float s, float d) {
@@ -273,6 +336,153 @@ public class FramePainter {
         add(1f, 0.33f, 0.03f, glow * 0.34f * strong);
         add(1f, 0.40f, 0.05f, body * 0.52f * strong);
         add(1f, 0.62f, 0.18f, lines * 0.80f * strong);
+    }
+
+    /** Nothing shines through: what lies on top hides what is below. */
+    private void cover(float r, float g, float b, float amount) {
+        pixel[0] = pixel[0] * (1 - amount) + r * amount;
+        pixel[1] = pixel[1] * (1 - amount) + g * amount;
+        pixel[2] = pixel[2] * (1 - amount) + b * amount;
+        pixel[3] = pixel[3] * (1 - amount) + amount;
+    }
+
+    private void sand(float s, float d, int i) {
+        float at = index(s), out = between(first, at), in = between(second, at), gust = between(power, at);
+        // Dust in the air, blown along.
+        int cells = cells(16);
+        float dust = noise(s * cells - phase * 6, d / (7 * unit) + 40, cells, 512, 12) * noise(s * cells * 2 - phase * 9, d / (4 * unit) + 80, cells * 2, 512, 13);
+        add(0.93f, 0.74f, 0.42f, dust * (0.35f + 0.9f * gust) * (float)Math.exp(-Math.abs(d) / (7 * unit)) * 0.85f);
+        float bank = step(-0.45f * unit, 0.45f * unit, Math.min(out - d, d - in));
+        if (bank <= 0) return;
+        // Lit from above the bank, darker towards its foot, every grain with its own shade.
+        float height = clamp(d > 0 ? d / Math.max(unit, out) : d / Math.min(-unit, in)), grain = hash(i % width, i / width) - 0.5f;
+        float ripple = (float)Math.sin((s * cells(7) - phase * 3) * TURN + d / unit * 0.9f) * 0.05f;
+        float light = 0.62f + 0.34f * height + grain * 0.34f + ripple;
+        cover(0.98f * light, 0.77f * light, 0.44f * light, bank);
+    }
+
+    /** Broken stones around the frame, each moving a little on its own. In lava the cracks between them glow. */
+    private void rocks(float s, float d, float x, float y) {
+        float heat = effect == LAVA ? between(power, index(s)) : 0;
+        if (heat > 0) add(1f, 0.30f, 0.04f, heat * 0.42f * (float)Math.exp(-Math.abs(d) / (6 * unit)));
+        if (Math.abs(d) > 13 * unit) return;
+        float px = x / (ROCK * unit) + 200, py = y / (ROCK * unit) + 200;
+        int col = (int)Math.floor(px), row = (int)Math.floor(py);
+        float best = 9, next = 9, toX = 0, toY = 0;
+        int id = 0;
+        for (int r = row - 1; r <= row + 1; r++) for (int c = col - 1; c <= col + 1; c++) {
+            float turn = (phase * (1 + (hash(c, r + 900) > 0.5f ? 1 : 0)) + hash(c, r + 500)) * TURN;
+            float dx = c + 0.15f + 0.7f * hash(c, r) + 0.05f * (float)Math.cos(turn) - px, dy = r + 0.15f + 0.7f * hash(c, r + 300) + 0.05f * (float)Math.sin(turn) - py;
+            float far = dx * dx + dy * dy;
+            if (far < best) {
+                next = best;
+                best = far;
+                toX = -dx;
+                toY = -dy;
+                id = c * 4096 + r;
+            }
+            else if (far < next) next = far;
+        }
+        float gap = (float)Math.sqrt(next) - (float)Math.sqrt(best), size = hash(id, 41);
+        // Big stones reach further out; the bank is thicker outside than over the picture.
+        float middle = (float)Math.sqrt(best), reach = (d > 0 ? 4f + 6f * size : 3f + 2.5f * size) * unit;
+        float body = step(reach + unit * 0.5f, reach - unit * 0.5f, Math.abs(d) + middle * unit * 2.2f);
+        if (body <= 0) return;
+        float rim = step(0.05f, 0.16f, gap);
+        float slope = step(0.34f, 0.08f, gap), light = 0.5f - (toX * 0.45f + toY * 0.75f) * (0.45f + slope * 0.9f);
+        float grit = noise(px * 5, py * 5, 4096, 4096, 21) - 0.5f, vein = noise(px * 11, py * 11, 8192, 8192, 22) - 0.5f;
+        float shade = clamp(0.20f + 0.62f * light + grit * 0.26f + vein * 0.16f) * (0.72f + 0.45f * hash(id, 42));
+        float warm = hash(id, 43) * 0.10f;
+        if (effect == LAVA) {
+            shade *= 0.42f;
+            // The stone itself is warmed next to a crack.
+            float glow = heat * step(0.42f, 0.10f, gap);
+            cover(shade + glow * 0.75f, shade * 0.86f + glow * 0.17f, shade * 0.82f, body * rim);
+            float core = body * (1 - rim);
+            cover(1f, 0.38f + 0.5f * clamp(heat - 0.4f), 0.06f + 0.3f * clamp(heat - 0.8f), core * clamp(0.45f + heat * 0.7f));
+            return;
+        }
+        cover(shade * (1.02f + warm), shade * (0.98f + warm * 0.4f), shade * 0.95f, body * rim);
+        cover(0.05f, 0.05f, 0.06f, body * (1 - rim) * 0.85f);
+    }
+
+    private void lightning(float s, float d) {
+        float at = index(s), strong = between(power, at);
+        add(0.45f, 0.40f, 1f, (0.10f + 0.30f * strong) * (float)Math.exp(-Math.abs(d) / (6 * unit)));
+        if (strong < 0.02f) return;
+        float a = strand(first, slopeFirst, at, d, 0.55f), b = strand(second, slopeSecond, at, d, 0.45f), c = strand(third, slopeThird, at, d, 0.4f);
+        float glow = strand(first, slopeFirst, at, d, 2.6f) + strand(second, slopeSecond, at, d, 2.2f) * 0.7f;
+        add(0.42f, 0.42f, 1f, glow * 0.5f * strong);
+        add(0.93f, 0.95f, 1f, (a + b * 0.8f + c * 0.55f) * strong);
+    }
+
+    private void water(float s, float d, float x, float y) {
+        float at = index(s), out = between(first, at), in = between(second, at), swell = between(power, at);
+        add(0.10f, 0.45f, 0.95f, 0.22f * (float)Math.exp(-Math.abs(d) / (6 * unit)));
+        float body = step(-0.5f * unit, 0.5f * unit, Math.min(out - d, d - in));
+        if (body > 0) {
+            float px = x / unit, py = y / unit;
+            float a = noise(px * 0.21f + 60 + 1.2f * (float)Math.sin(phase * TURN), py * 0.21f + 60 + 1.2f * (float)Math.cos(phase * TURN), 512, 512, 7);
+            float b = noise(px * 0.21f + 90 - 1.2f * (float)Math.sin(phase * TURN), py * 0.21f + 90 + 1.2f * (float)Math.cos(phase * TURN), 512, 512, 8);
+            // Bright nets of light where two ripples meet.
+            float net = 1 - Math.min(1, Math.abs(a - b) * 7), depth = clamp(Math.abs(d) / (6 * unit));
+            float bright = 0.55f + 0.45f * depth;
+            cover(0.05f + 0.30f * net * net, bright * 0.62f + 0.33f * net * net, 0.72f + 0.28f * bright, body * 0.74f);
+        }
+        float foam = strand(first, slopeFirst, at, d, 0.7f) * (0.55f + 0.45f * swell) + strand(second, slopeSecond, at, d, 0.55f) * 0.5f;
+        add(0.88f, 0.97f, 1f, foam * 0.95f);
+    }
+
+    /** Sand on the wind along the frame, and what trickles down from the upper edge and the sides. */
+    private void grains(int[] pixels) {
+        float[] spot = new float[2];
+        for (int i = 0; i < GRAINS; i++) {
+            float life = phase * (1 + i % 3) + hash(i, 101);
+            life -= (float)Math.floor(life);
+            float way = (0.03f + 0.07f * hash(i, 102)) * life, hop = (float)Math.sin(life * Math.PI);
+            float d = ((hash(i, 103) - 0.35f) * 6 + hop * (2 + 8 * hash(i, 104) * hash(i, 105))) * unit;
+            point(hash(i, 106) + way, d, spot);
+            float shade = 0.55f + 0.45f * hash(i, 107);
+            int color = level(255 * shade) << 16 | level(212 * shade) << 8 | level(132 * shade);
+            dot(pixels, spot[0], spot[1], (0.30f + 0.32f * hash(i, 108)) * unit, clamp(life * 8) * clamp((1 - life) * 5), color);
+        }
+        for (int i = 0; i < FALLING; i++) {
+            float life = phase * 2 + hash(i, 111);
+            life -= (float)Math.floor(life);
+            // From the upper edge over the picture, or off the lower edge.
+            boolean above = hash(i, 112) < 0.6f;
+            float x = (hash(i, 113) - 0.5f) * (halfWidth * 2 - radius), y = above ? -halfHeight + 2 * unit : halfHeight + unit;
+            float fall = (above ? 13 : 12) * unit * life * (0.4f + 0.6f * life) * (0.6f + 0.6f * hash(i, 114));
+            dot(pixels, x + life * 2 * unit, y + fall, (0.28f + 0.2f * hash(i, 115)) * unit, clamp(life * 8) * (1 - life), 0xf2c878);
+        }
+    }
+
+    /** Crumbs that break off the stones and drop, with a little dust. */
+    private void pebbles(int[] pixels) {
+        float[] spot = new float[2];
+        for (int i = 0; i < PEBBLES; i++) {
+            float life = phase * (1 + i % 2) + hash(i, 121);
+            life -= (float)Math.floor(life);
+            point(hash(i, 122), (hash(i, 123) < 0.7f ? 6 : -4) * unit, spot);
+            float x = spot[0] + (hash(i, 124) - 0.5f) * 6 * unit * life, y = spot[1] + (life * life * 26 - 3 * life) * unit, seen = clamp(life * 9) * clamp((1 - life) * 4);
+            int tone = 90 + (int)(90 * hash(i, 125));
+            dot(pixels, x - 0.3f * unit, y - 0.6f * unit * 3 * life, 1.5f * unit, seen * 0.16f, 0xb8b0a4);
+            dot(pixels, x, y, (0.5f + 0.75f * hash(i, 126)) * unit, seen, tone << 16 | tone - 4 << 8 | tone - 10);
+        }
+    }
+
+    /** Drops thrown off the waves. */
+    private void drops(int[] pixels) {
+        float[] spot = new float[2];
+        for (int i = 0; i < DROPS; i++) {
+            float life = phase * (1 + i % 2) + hash(i, 131);
+            life -= (float)Math.floor(life);
+            float side = hash(i, 132) < 0.7f ? 1 : -1;
+            point(hash(i, 133) + 0.012f * life, side * (3 + 9 * life * hash(i, 134)) * unit, spot);
+            float y = spot[1] + life * life * 13 * unit, size = (0.45f + 0.6f * hash(i, 135)) * unit, seen = clamp(life * 8) * clamp((1 - life) * 3);
+            dot(pixels, spot[0], y, size, seen * 0.85f, 0x5fc4ff);
+            dot(pixels, spot[0] - size * 0.3f, y - size * 0.35f, size * 0.45f, seen, 0xffffff);
+        }
     }
 
     private void ice(float s, float d, float y) {

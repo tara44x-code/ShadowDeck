@@ -198,7 +198,7 @@ public class ContainerFileManagerFragment extends BaseFileManagerFragment<FileIn
             actionBar.setTitle(getCurrentWorkingPath());
         }
         else {
-            actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_menu);
+            actionBar.setHomeAsUpIndicator(R.drawable.deck_menu);
             actionBar.setTitle(getHomeTitle());
         }
     }

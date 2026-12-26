@@ -229,7 +229,7 @@
     <string name="deck_new_buttons">أزرار نار وثلج</string>
     <string name="deck_new_buttons_text">أزرار لمس متحركة: نار، ثلج، الاثنان معًا، أو بلازما الظل.</string>
     <string name="deck_new_effect">تأثير حول صورة اللعبة</string>
-    <string name="deck_new_effect_text">دخان أو نار أو ثلج حول اللعبة التي تختارها.</string>
+    <string name="deck_new_effect_text">دخان ونار وثلج ورمال وحجارة وحمم وبرق وماء حول اللعبة التي تختارها.</string>
     <string name="deck_new_looks">المؤشر والخلفيات</string>
     <string name="deck_new_looks_text">مؤشر ماوس واضح مثل الحاسبة وخلفيات ويندوز جديدة.</string>
     <string name="deck_new_saves">نسخ حفظ الألعاب</string>
@@ -247,4 +247,16 @@
     <string name="deck_pointer_unknown">لم أجد مؤشرات فيما اخترته.</string>
     <string name="deck_pointer_zip_only">لا يمكن فتح هذا الملف المضغوط. فك ضغطه واختر الملفات نفسها، أو استخدم ZIP.</string>
     <string name="deck_trainer_restart">أغلق اللعبة وشغلها من جديد ليعمل الترينر معها. أو اضغط تشغيل مرة أخرى لتجربته الآن.</string>
+    <string name="deck_effect_shadow">دخان بنفسجي</string>
+    <string name="deck_effect_sand">رمال</string>
+    <string name="deck_effect_stone">حجارة</string>
+    <string name="deck_effect_lava">حمم</string>
+    <string name="deck_effect_lightning">برق</string>
+    <string name="deck_effect_water">ماء</string>
+    <string name="deck_background">خلفية التطبيق</string>
+    <string name="deck_background_hint">أمواج خلف الألعاب والصفحات.</string>
+    <string name="deck_background_moving">متحركة</string>
+    <string name="deck_background_still">ثابتة</string>
+    <string name="deck_sort_name">حسب الاسم</string>
+    <string name="deck_sort_played">آخر لعبة لعبتها أولًا</string>
 </resources>

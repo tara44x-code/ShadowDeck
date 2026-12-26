@@ -46,7 +46,7 @@ public class TrainerPad extends LinearLayout {
         this.answers = answers;
         setOrientation(VERTICAL);
         setClickable(true);
-        setBackground(DeckUi.box(context, 0xd9101713, 0xff1f7a30, 14, 1.5f));
+        setBackground(DeckUi.box(context, 0xd90e0b26, 0xff5a35c8, 14, 1.5f));
         int padding = DeckUi.dp(context, 8);
         setPadding(padding, padding, padding, padding);
         // Key order follows a real keyboard in every language.
@@ -113,7 +113,7 @@ public class TrainerPad extends LinearLayout {
 
     private android.graphics.drawable.Drawable keyBackground(boolean active) {
         Context context = getContext();
-        return DeckUi.pressable(context, DeckUi.box(context, active ? 0xff13301a : DeckUi.SURFACE_HIGH, active ? DeckUi.NEON : DeckUi.EDGE, 8, 1), DeckUi.box(context, DeckUi.SURFACE_HIGH, DeckUi.NEON, 8, 1.5f), 8);
+        return DeckUi.pressable(context, DeckUi.box(context, active ? 0xff24135c : DeckUi.SURFACE_HIGH, active ? DeckUi.NEON : DeckUi.EDGE, 8, 1), DeckUi.box(context, DeckUi.SURFACE_HIGH, DeckUi.NEON, 8, 1.5f), 8);
     }
 
     private void showModifiers(XKeycode[] codes) {

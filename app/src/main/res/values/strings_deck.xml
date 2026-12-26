@@ -229,7 +229,7 @@
     <string name="deck_new_buttons">Fire and ice buttons</string>
     <string name="deck_new_buttons_text">Animated touch buttons: fire, ice, both, or shadow plasma.</string>
     <string name="deck_new_effect">Effect around the game</string>
-    <string name="deck_new_effect_text">Smoke, fire or ice around the game you choose.</string>
+    <string name="deck_new_effect_text">Smoke, fire, ice, sand, stones, lava, lightning or water around the game you choose.</string>
     <string name="deck_new_looks">Pointer and wallpapers</string>
     <string name="deck_new_looks_text">A sharp mouse pointer like on a PC and new Windows wallpapers.</string>
     <string name="deck_new_saves">Save backup</string>
@@ -247,4 +247,16 @@
     <string name="deck_pointer_unknown">No pointers found in what you picked.</string>
     <string name="deck_pointer_zip_only">This archive cannot be opened. Unpack it and pick the files, or use a ZIP.</string>
     <string name="deck_trainer_restart">Close the game and start it again, then this trainer will run with it. Press start once more to try it now anyway.</string>
+    <string name="deck_effect_shadow">Violet smoke</string>
+    <string name="deck_effect_sand">Sand</string>
+    <string name="deck_effect_stone">Stones</string>
+    <string name="deck_effect_lava">Lava</string>
+    <string name="deck_effect_lightning">Lightning</string>
+    <string name="deck_effect_water">Water</string>
+    <string name="deck_background">App background</string>
+    <string name="deck_background_hint">Waves behind your games and pages.</string>
+    <string name="deck_background_moving">Moving</string>
+    <string name="deck_background_still">Still</string>
+    <string name="deck_sort_name">By name</string>
+    <string name="deck_sort_played">Last played first</string>
 </resources>

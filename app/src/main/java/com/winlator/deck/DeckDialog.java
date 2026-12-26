@@ -30,7 +30,7 @@ public class DeckDialog extends Dialog {
         root.setOnClickListener((v) -> cancel());
 
         panel = DeckUi.column(context);
-        panel.setBackground(DeckUi.box(context, DeckUi.SURFACE, 0xff1f7a30, 18, 1.5f));
+        panel.setBackground(DeckUi.box(context, DeckUi.SURFACE, 0xff5a35c8, 18, 1.5f));
         panel.setClickable(true);
         int padding = DeckUi.dp(context, 18);
         panel.setPadding(padding, DeckUi.dp(context, 12), padding, padding);

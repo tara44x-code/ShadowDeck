@@ -2,5 +2,5 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true"><shape android:shape="rectangle"><solid android:color="#26352b"/><corners android:radius="10dp"/><stroke android:width="1dp" android:color="#2f4536"/></shape></item>
     <item android:state_focused="true"><shape android:shape="rectangle"><solid android:color="#26352b"/><corners android:radius="10dp"/><stroke android:width="1dp" android:color="#2f4536"/></shape></item>
-    <item ><shape android:shape="rectangle"><solid android:color="#18211b"/><corners android:radius="10dp"/><stroke android:width="1dp" android:color="#2f4536"/></shape></item>
+    <item ><shape android:shape="rectangle"><solid android:color="#16123a"/><corners android:radius="10dp"/><stroke android:width="1dp" android:color="#2f4536"/></shape></item>
 </selector>

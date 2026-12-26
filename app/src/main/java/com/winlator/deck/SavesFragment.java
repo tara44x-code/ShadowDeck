@@ -45,7 +45,6 @@ public class SavesFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         activity = (MainActivity)requireActivity();
         ScrollView scroll = new ScrollView(activity);
-        scroll.setBackgroundColor(DeckUi.BACKGROUND);
         column = DeckUi.column(activity);
         int padding = DeckUi.dp(activity, 16);
         column.setPadding(padding, padding, padding, padding * 2);

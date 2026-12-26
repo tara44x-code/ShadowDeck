@@ -113,7 +113,7 @@ public abstract class BaseFileManagerFragment<T> extends Fragment {
 
             if (folderStack.isEmpty()) {
                 ActionBar actionBar = ((AppCompatActivity)getActivity()).getSupportActionBar();
-                actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_menu);
+                actionBar.setHomeAsUpIndicator(R.drawable.deck_menu);
                 actionBar.setTitle(getHomeTitle());
             }
             return true;

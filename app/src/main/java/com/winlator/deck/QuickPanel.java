@@ -81,7 +81,7 @@ public class QuickPanel {
         view.setGravity(Gravity.CENTER);
         view.setContentDescription(description);
         view.setAlpha(0.55f);
-        view.setBackground(DeckUi.pressable(context, DeckUi.box(context, 0xb3000000, 0x994cff5e, 22, 1.5f), DeckUi.box(context, 0xe6000000, DeckUi.NEON, 22, 2), 22));
+        view.setBackground(DeckUi.pressable(context, DeckUi.box(context, 0xb3000000, 0x99a566ff, 22, 1.5f), DeckUi.box(context, 0xe6000000, DeckUi.NEON, 22, 2), 22));
         // Never takes keyboard or gamepad focus away from the game.
         view.setFocusable(false);
         if (action != null) view.setOnClickListener((v) -> action.run());
@@ -95,7 +95,7 @@ public class QuickPanel {
     private void showGyroState(boolean on) {
         gyroButton.setAlpha(on ? 1f : 0.55f);
         gyroButton.setTextColor(on ? DeckUi.ON_NEON : DeckUi.NEON);
-        gyroButton.setBackground(DeckUi.box(context, on ? DeckUi.NEON : 0xb3000000, 0x994cff5e, 22, 1.5f));
+        gyroButton.setBackground(DeckUi.box(context, on ? DeckUi.NEON : 0xb3000000, 0x99a566ff, 22, 1.5f));
     }
 
     public void setVisible(boolean visible) {
@@ -170,7 +170,7 @@ public class QuickPanel {
 
         ScrollView scroll = new ScrollView(context);
         scroll.addView(column);
-        scroll.setBackground(DeckUi.box(context, 0xf2101713, 0xff1f7a30, 18, 1.5f));
+        scroll.setBackground(DeckUi.box(context, 0xf20e0b26, 0xff5a35c8, 18, 1.5f));
         scroll.setClickable(true);
         boolean arabic = DeckUi.isArabic(context);
         int width = Math.min(DeckUi.dp(context, 400), root.getWidth() * 3 / 5);

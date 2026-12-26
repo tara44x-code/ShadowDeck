@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="44dp" android:height="44dp"><shape android:shape="rectangle"><gradient android:startColor="#2a1a66" android:endColor="#15103c" android:angle="315"/><corners android:radius="12dp"/><stroke android:width="1.5dp" android:color="#7a45f0"/></shape></item>
+    <item android:width="24dp" android:height="24dp" android:gravity="center" android:drawable="@drawable/deck_menu_lines"/>
+</layer-list>

@@ -12,6 +12,7 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.MenuItem;
+import android.view.View;
 
 import androidx.annotation.IntRange;
 import androidx.annotation.NonNull;
@@ -37,6 +38,7 @@ import com.winlator.deck.LibraryFragment;
 import com.winlator.deck.RuntimesFragment;
 import com.winlator.deck.SavesFragment;
 import com.winlator.deck.Updater;
+import com.winlator.deck.WavesView;
 import com.winlator.xenvironment.RootFSInstaller;
 
 public class MainActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
@@ -54,6 +56,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private Callback<ArrayList<Uri>> openFilesCallback;
     private SharedPreferences preferences;
     private Fragment currentFragment;
+    private WavesView wavesView;
+    private boolean darkTheme;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,6 +74,12 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         actionBar.setDisplayHomeAsUpEnabled(true);
 
         preferences = PreferenceManager.getDefaultSharedPreferences(this);
+        wavesView = findViewById(R.id.WavesView);
+        darkTheme = preferences.getInt("app_theme", SettingsFragment.APP_THEME_DARK) == SettingsFragment.APP_THEME_DARK;
+        if (darkTheme) {
+            findViewById(R.id.Toolbar).setBackgroundColor(0);
+            navigationView.setBackgroundResource(R.drawable.deck_drawer);
+        }
 
         Intent intent = getIntent();
         editInputControls = intent.getBooleanExtra("edit_input_controls", false);
@@ -83,7 +93,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             int selectedMenuItemId = intent.getIntExtra("selected_menu_item_id", 0);
             int menuItemId = selectedMenuItemId > 0 ? selectedMenuItemId : R.id.menu_item_library;
 
-            actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_menu);
+            actionBar.setHomeAsUpIndicator(R.drawable.deck_menu);
             onNavigationItemSelected(navigationView.getMenu().findItem(menuItemId));
             navigationView.setCheckedItem(menuItemId);
             if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);
@@ -162,8 +172,12 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     public void openLibrary() {
         ((NavigationView)findViewById(R.id.NavigationView)).setCheckedItem(R.id.menu_item_library);
         ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) actionBar.setHomeAsUpIndicator(R.drawable.icon_action_bar_menu);
+        if (actionBar != null) actionBar.setHomeAsUpIndicator(R.drawable.deck_menu);
         showFragment(new LibraryFragment());
+    }
+
+    public WavesView getWaves() {
+        return wavesView;
     }
 
     public boolean isSystemReady() {
@@ -260,6 +274,11 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     }
 
     public void showFragment(Fragment fragment) {
+        // The pages taken over from Winlator have dark text in the light theme.
+        boolean own = fragment.getClass().getName().startsWith("com.winlator.deck.");
+        wavesView.setVisibility(own || darkTheme ? View.VISIBLE : View.INVISIBLE);
+        wavesView.setDim(!(fragment instanceof LibraryFragment));
+
         FragmentManager fragmentManager = getSupportFragmentManager();
         fragmentManager.beginTransaction()
             .replace(R.id.FLFragmentContainer, fragment)

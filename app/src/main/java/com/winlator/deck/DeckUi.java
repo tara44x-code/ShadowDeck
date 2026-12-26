@@ -2,10 +2,17 @@ package com.winlator.deck;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.text.TextUtils;
@@ -17,16 +24,18 @@ import android.widget.TextView;
 
 import com.winlator.core.Callback;
 
-/** ShadowDeck look: black surfaces, neon green edges. */
+/** ShadowDeck look: night blue surfaces, edges that run from violet to blue. */
 public abstract class DeckUi {
-    public static final int NEON = 0xff4cff5e;
-    public static final int BACKGROUND = 0xff070a08;
-    public static final int SURFACE = 0xff101713;
-    public static final int SURFACE_HIGH = 0xff18211b;
-    public static final int EDGE = 0xff2a3d30;
-    public static final int TEXT = 0xffeaf6ec;
-    public static final int TEXT_DIM = 0xff9db3a3;
-    public static final int ON_NEON = 0xff04140a;
+    public static final int NEON = 0xffa566ff;
+    public static final int BACKGROUND = 0xff050414;
+    public static final int SURFACE = 0xff0e0b26;
+    public static final int SURFACE_HIGH = 0xff16123a;
+    public static final int EDGE = 0xff372c74;
+    public static final int TEXT = 0xfff2efff;
+    public static final int TEXT_DIM = 0xffaca6d2;
+    public static final int ON_NEON = 0xffffffff;
+    public static final int GOOD = 0xff3dff5a;
+    public static final int VIOLET = 0xff8a1cff, BLUE = 0xff3060ff;
     public static final int DANGER = 0xffff6b6b;
 
     public static int dp(Context context, float value) {
@@ -52,21 +61,73 @@ public abstract class DeckUi {
 
     /** A neon tube: soft halo, then the bright line on top. */
     public static Drawable neonFrame(Context context, float radius) {
-        GradientDrawable halo = box(context, 0x00000000, 0x334cff5e, radius + 3, 6);
-        GradientDrawable mid = box(context, 0x00000000, 0x664cff5e, radius + 1.5f, 3.5f);
-        GradientDrawable line = box(context, 0x00000000, NEON, radius, 1.5f);
-        LayerDrawable layers = new LayerDrawable(new Drawable[]{halo, mid, line});
-        int inset = dp(context, 1);
-        layers.setLayerInset(1, inset, inset, inset, inset);
-        layers.setLayerInset(2, inset * 2, inset * 2, inset * 2, inset * 2);
-        return layers;
+        return new NeonEdge(context, radius, true);
+    }
+
+    /** The quiet edge of a card. */
+    public static Drawable edge(Context context, float radius) {
+        return new NeonEdge(context, radius, false);
+    }
+
+    private static class NeonEdge extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF place = new RectF();
+        private final float unit, radius;
+        private final boolean bright;
+
+        NeonEdge(Context context, float radius, boolean bright) {
+            unit = context.getResources().getDisplayMetrics().density;
+            this.radius = radius * unit;
+            this.bright = bright;
+            paint.setStyle(Paint.Style.STROKE);
+        }
+
+        @Override
+        protected void onBoundsChange(Rect bounds) {
+            int[] colors = bright ? new int[]{0xffd08cff, 0xff9a4dff, 0xff5aa0ff} : new int[]{0xffa03cff, 0xff5a35d8, 0xff3080ff};
+            paint.setShader(new LinearGradient(bounds.left, bounds.top, bounds.right, bounds.top + bounds.height() * 0.6f, colors, null, Shader.TileMode.CLAMP));
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            // Halo first, then the line on top.
+            float[] strokes = {6, 3.5f, 1.8f};
+            int[] alphas = bright ? new int[]{70, 130, 255} : new int[]{26, 50, 235};
+            for (int i = 0; i < strokes.length; i++) {
+                float inset = strokes[0] * unit / 2;
+                place.set(getBounds());
+                place.inset(inset, inset);
+                paint.setStrokeWidth(strokes[i] * unit);
+                paint.setAlpha(alphas[i]);
+                canvas.drawRoundRect(place, radius, radius, paint);
+            }
+        }
+
+        @Override
+        public void setAlpha(int alpha) {}
+
+        @Override
+        public void setColorFilter(ColorFilter filter) {}
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    /** Violet to blue, for the button that matters on a page. */
+    private static GradientDrawable strong(Context context, int edge, float stroke) {
+        GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{VIOLET, BLUE});
+        drawable.setCornerRadius(dp(context, 14));
+        drawable.setStroke(Math.max(1, dp(context, stroke)), edge);
+        return drawable;
     }
 
     public static Drawable pressable(Context context, Drawable normal, Drawable focused, float radius) {
         StateListDrawable states = new StateListDrawable();
         states.addState(new int[]{android.R.attr.state_focused}, focused);
         states.addState(new int[]{}, normal);
-        return new RippleDrawable(ColorStateList.valueOf(0x334cff5e), states, box(context, 0xffffffff, 0, radius, 0));
+        return new RippleDrawable(ColorStateList.valueOf(0x33a566ff), states, box(context, 0xffffffff, 0, radius, 0));
     }
 
     public static TextView text(Context context, CharSequence value, float size, int color, boolean bold) {
@@ -86,9 +147,9 @@ public abstract class DeckUi {
         view.setEllipsize(TextUtils.TruncateAt.END);
         view.setMinHeight(dp(context, 46));
         view.setPadding(dp(context, 18), dp(context, 8), dp(context, 18), dp(context, 8));
-        Drawable normal = box(context, primary ? NEON : SURFACE_HIGH, primary ? NEON : EDGE, 12, 1);
-        Drawable focused = box(context, primary ? 0xffb9ffc0 : SURFACE_HIGH, primary ? 0xffffffff : NEON, 12, 2);
-        view.setBackground(pressable(context, normal, focused, 12));
+        Drawable normal = primary ? strong(context, 0x66c9a2ff, 1) : box(context, SURFACE_HIGH, EDGE, 14, 1);
+        Drawable focused = primary ? strong(context, 0xffffffff, 2) : box(context, SURFACE_HIGH, NEON, 14, 2);
+        view.setBackground(pressable(context, normal, focused, 14));
         view.setFocusable(true);
         view.setClickable(true);
         if (action != null) view.setOnClickListener((v) -> action.run());
@@ -172,8 +233,8 @@ public abstract class DeckUi {
             boolean active = i == selected;
             chip.setTextColor(active ? NEON : TEXT_DIM);
             chip.setSelected(active);
-            Drawable normal = box(context, active ? 0xff13301a : SURFACE_HIGH, active ? NEON : EDGE, 11, active ? 1.5f : 1);
-            chip.setBackground(pressable(context, normal, box(context, active ? 0xff13301a : SURFACE_HIGH, 0xffffffff, 11, 2), 11));
+            Drawable normal = box(context, active ? 0xff24135c : SURFACE_HIGH, active ? NEON : EDGE, 11, active ? 1.5f : 1);
+            chip.setBackground(pressable(context, normal, box(context, active ? 0xff24135c : SURFACE_HIGH, 0xffffffff, 11, 2), 11));
         }
     }
 }

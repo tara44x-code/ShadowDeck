@@ -34,7 +34,7 @@ public class AboutFragment extends Fragment {
     private static final int[][] ADDED = {
         {R.string.deck_new_trainer, R.string.deck_new_trainer_text, 0xffff5d6c},
         {R.string.deck_new_gyro, R.string.deck_new_gyro_text, 0xff4fc8ff},
-        {R.string.deck_new_fps, R.string.deck_new_fps_text, 0xff4cff5e},
+        {R.string.deck_new_fps, R.string.deck_new_fps_text, 0xffa566ff},
         {R.string.deck_new_directx, R.string.deck_new_directx_text, 0xffb48cff},
         {R.string.deck_new_buttons, R.string.deck_new_buttons_text, 0xffff9a3c},
         {R.string.deck_new_effect, R.string.deck_new_effect_text, 0xff5cf2c8},
@@ -54,7 +54,6 @@ public class AboutFragment extends Fragment {
         // On the tablet the picture stands beside the list, on a narrow screen above it.
         boolean wide = screen >= 720;
         ScrollView scroll = new ScrollView(activity);
-        scroll.setBackgroundColor(DeckUi.BACKGROUND);
         LinearLayout page = new LinearLayout(activity);
         page.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         page.setClipChildren(false);
@@ -120,14 +119,14 @@ public class AboutFragment extends Fragment {
         picture.setOnClickListener((v) -> openPage());
         card.addView(picture, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         CoverEffect effect = new CoverEffect(activity, 18);
-        effect.show(FramePainter.ICE);
+        effect.show(FramePainter.SHADOW);
         card.addView(effect, CoverEffect.around(activity));
         int width = DeckUi.dp(activity, widthDp);
         person.addView(card, new LinearLayout.LayoutParams(width, width * 1672 / 941));
 
         TextView name = DeckUi.text(activity, activity.getString(R.string.deck_about_name), 28, DeckUi.NEON, true);
         name.setGravity(Gravity.CENTER);
-        name.setShadowLayer(DeckUi.dp(activity, 10), 0, 0, 0xaa4cff5e);
+        name.setShadowLayer(DeckUi.dp(activity, 10), 0, 0, 0xaaa566ff);
         person.addView(name, new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT));
         ((LinearLayout.LayoutParams)name.getLayoutParams()).topMargin = DeckUi.dp(activity, 20);
         TextView hint = DeckUi.text(activity, "ShadowDeck "+Updater.installedVersion(activity)+"\n"+activity.getString(R.string.deck_about_hint), 14, DeckUi.TEXT_DIM, false);

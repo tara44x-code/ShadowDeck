@@ -10,8 +10,8 @@ android {
         applicationId 'com.shadowdk'
         minSdkVersion 26
         targetSdkVersion 28
-        versionCode((findProperty('deckVersionCode') ?: '162') as int)
-        versionName findProperty('deckVersionName') ?: '1.6.2'
+        versionCode((findProperty('deckVersionCode') ?: '170') as int)
+        versionName findProperty('deckVersionName') ?: '1.7.0'
 
         ndk {
             abiFilters 'arm64-v8a'

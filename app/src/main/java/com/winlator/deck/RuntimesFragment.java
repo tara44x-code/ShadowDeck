@@ -67,7 +67,6 @@ public class RuntimesFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle state) {
         activity = (MainActivity)requireActivity();
         ScrollView scroll = new ScrollView(activity);
-        scroll.setBackgroundColor(DeckUi.BACKGROUND);
         column = DeckUi.column(activity);
         int padding = DeckUi.dp(activity, 16);
         column.setPadding(padding, padding, padding, padding * 2);
@@ -91,7 +90,7 @@ public class RuntimesFragment extends Fragment {
         for (String name : BUILT_IN) {
             TextView tag = DeckUi.text(activity, "✓ "+name, 13, DeckUi.TEXT, false);
             tag.setPadding(DeckUi.dp(activity, 12), DeckUi.dp(activity, 8), DeckUi.dp(activity, 12), DeckUi.dp(activity, 8));
-            tag.setBackground(DeckUi.box(activity, DeckUi.SURFACE, 0xff1f7a30, 10, 1));
+            tag.setBackground(DeckUi.box(activity, DeckUi.SURFACE, 0xff5a35c8, 10, 1));
             flow.addView(tag);
         }
         column.addView(flow, DeckUi.fill(activity, 10));

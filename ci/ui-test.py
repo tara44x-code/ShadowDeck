@@ -331,7 +331,10 @@ panel_to('Shadow plasma'); tap('Shadow plasma'); tap('Quick menu'); time.sleep(3
 tap('Quick menu'); time.sleep(1); panel_to('Fire and ice'); tap('Fire and ice'); tap('Quick menu'); time.sleep(3); shot('skin-game-mix'); no_crash('skins')
 tap('Quick menu'); time.sleep(1); panel_to('Trainer keys'); shot('33-quick-trainer'); tap('Trainer keys'); time.sleep(1); tap('F1'); tap('N5'); shot('34-trainer-pad'); no_crash('trainer pad')
 tap('Quick menu'); time.sleep(1); panel_to('With a button'); tap('With a button'); shot('35-quick-gyro'); panel_to('Calibrate'); tap('Calibrate'); time.sleep(6); shot('36-gyro-calibrated'); no_crash('gyro')
-tap('Close'); time.sleep(1); shot('37-gyro-button')
+# The trainer keys have a close button of the same name, and the menu's own one has scrolled away.
+tap('Close'); time.sleep(1)
+if find('Calibrate'): tap('Quick menu'); time.sleep(1)
+shot('37-gyro-button')
 # Mouse effects and macros in the running game.
 W, H = Image.open('shots/37-gyro-button.png').size
 sh('shell', 'input', 'swipe', str(int(W * .42)), str(int(H * .55)), str(int(W * .62)), str(int(H * .8)), '600'); shot('79a-effects-trail'); sh('shell', 'input', 'tap', str(W // 2), str(int(H * .7))); shot('79b-effects-game'); no_crash('effects in the game')

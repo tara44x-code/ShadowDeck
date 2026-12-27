@@ -193,11 +193,13 @@ tap('Close'); time.sleep(1); shot('37-gyro-button')
 # Mouse effects and macros in the running game.
 W, H = Image.open('shots/37-gyro-button.png').size
 sh('shell', 'input', 'swipe', str(int(W * .42)), str(int(H * .55)), str(int(W * .62)), str(int(H * .8)), '600'); shot('79a-effects-trail'); sh('shell', 'input', 'tap', str(W // 2), str(int(H * .7))); shot('79b-effects-game'); no_crash('effects in the game')
+tap('Quick menu'); time.sleep(1); panel_to('Strong'); tap('Strong'); tap('Close'); time.sleep(2)
+sh('shell', 'input', 'swipe', str(int(W * .42)), str(int(H * .55)), str(int(W * .62)), str(int(H * .8)), '600'); shot('79c-sharp-trail'); sh('shell', 'input', 'tap', str(W // 2), str(int(H * .7))); shot('79d-sharp-click')
 tap('Quick menu'); time.sleep(1); panel_to('New macro'); tap('New macro'); wait('What it does'); shot('82-macro-dialog')
 tap('Combo'); tap('X'); tap('Y'); time.sleep(1); shot('83-macro-combo'); tap('Save'); time.sleep(1); shot('84-macro-list'); no_crash('macro dialog')
 panel_to('Record a combo by hand'); tap('Record a combo by hand'); time.sleep(2); shot('85-macro-recording')
 # The new button plays X and Y, and the recorder hears both.
-sh('shell', 'input', 'tap', str(int(W * .32)), str(int(H * .26))); time.sleep(1.5); tap('Quick menu'); wait('Recorded: 2 presses', exact=False); shot('86-macro-recorded'); tap('Save'); time.sleep(1)
+sh('shell', 'input', 'tap', str(int(W * .32)), str(int(H * .26))); time.sleep(1.5); sh('shell', 'input', 'tap', str(W // 2), '42'); wait('Recorded: 2 presses', exact=False); shot('86-macro-recorded'); tap('Save'); time.sleep(1)
 tap('Quick menu'); time.sleep(1); panel_to('Move macro buttons'); tap('Move macro buttons'); time.sleep(1)
 sh('shell', 'input', 'swipe', str(int(W * .32)), str(int(H * .26)), str(int(W * .5)), str(int(H * .5)), '600'); time.sleep(1); shot('87-macro-moving'); tap('Quick menu'); time.sleep(1); shot('88-macro-moved'); no_crash('macros')
 entry = sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(); print(entry)

@@ -199,6 +199,7 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
     @Override
     public void onPointerMove(short x, short y) {
+        android.util.Log.i("ShadowDeck", "move "+x+","+y+" effects "+(mouseEffects != null)+" shown "+pointerShown+" arrow "+arrowShown);
         if (mouseEffects != null && pointerShown) mouseEffects.move(xServer.pointer.getClampedX(), xServer.pointer.getClampedY(), arrowShown, SystemClock.uptimeMillis());
         xServerView.requestRender();
     }
@@ -206,6 +207,7 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     @Override
     public void onPointerButtonPress(Pointer.Button button) {
         int index = button == Pointer.Button.BUTTON_LEFT ? 0 : button == Pointer.Button.BUTTON_MIDDLE ? 1 : button == Pointer.Button.BUTTON_RIGHT ? 2 : -1;
+        android.util.Log.i("ShadowDeck", "button "+button+" effects "+(mouseEffects != null)+" shown "+pointerShown);
         if (mouseEffects == null || !pointerShown || index < 0) return;
         mouseEffects.click(index, xServer.pointer.getClampedX(), xServer.pointer.getClampedY(), SystemClock.uptimeMillis());
         xServerView.requestRender();

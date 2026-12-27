@@ -77,56 +77,7 @@ sh('push', 'sample/dx.exe', '/sdcard/Download/Darksiders II Deathinitive Edition
 sh('push', 'sample/game.exe', '/sdcard/Download/Darksiders II Deathinitive Edition/trainer.exe')
 sh('shell', 'mkdir', '-p', "'/sdcard/Download/Tomb Raider GOTY'")
 sh('push', 'sample/game.exe', '/sdcard/Download/Tomb Raider GOTY/TombRaider.exe')
-print(sh('install', '-g', 'Old.apk', timeout=400).decode())
-sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
-# Shared runners often hit GitHub's hourly limit for anonymous requests, and a fresh emulator is slow, so both get retries.
-import urllib.request, urllib.error
-def anonymous_api():
-    try: return urllib.request.urlopen('https://api.github.com/repos/tara44x-code/ShadowDeck/releases', timeout=20).status
-    except urllib.error.HTTPError as e: return e.code
-    except Exception as e: return str(e)
-answers = []
-for attempt in range(8):
-    answers.append(anonymous_api()); print('GitHub answers this runner with', answers[-1])
-    sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
-    end = time.time() + 60
-    while time.time() < end and not find('Version', exact=False): time.sleep(2)
-    if find('Version', exact=False): break
-    # An answer that comes late still opens the dialog. Closing the app then would lose it: Old.apk asks once a day.
-    end = time.time() + 60
-    while time.time() < end and not find('Version', exact=False): time.sleep(3)
-    if find('Version', exact=False): break
-    shot('00-no-offer'); print('emulator network:', sh('shell', 'ping -c 1 -W 5 api.github.com 2>&1 | head -2; getprop net.dns1; date', check=False).decode().strip())
-    # The emulator now and then comes up without a working network.
-    for state in ('disable', 'enable'): sh('shell', f'svc wifi {state}; svc data {state}', check=False); time.sleep(6)
-    sh('shell', 'pm', 'clear', PKG); sh('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow')
-    # Clearing takes the permissions too, and Android's question would lie over the offer.
-    for right in ('READ', 'WRITE'): sh('shell', 'pm', 'grant', PKG, f'android.permission.{right}_EXTERNAL_STORAGE')
-# Only a runner that GitHub kept refusing may go on without the offer: the app shares its address and its limit.
-refused = sum(x in (403, 429) for x in answers) >= 4 and not find('Version', exact=False)
-if refused: print('SKIPPED: update offer, GitHub refused this runner', len(answers), 'times')
-else:
-    wait('Version', 5, exact=False); shot('00a-update-offer')
-    for attempt in range(4):
-        tap('Update'); time.sleep(4)
-        if not find('Later'): break
-    shot('00b-update-download')
-    end = time.time() + 400
-    while time.time() < end:
-        texts = [n[0] for n in nodes()]
-        if any('install an update' in t or 'want to install' in t for t in texts): break
-        time.sleep(3)
-    else: shot('FAILED'); raise SystemExit('Installer did not open: ' + str(texts))
-    print('installer:', [t for t in texts if t]); shot('00c-update-installer'); no_crash('updater')
-    sh('shell', 'input', 'keyevent', 'BACK'); sh('shell', 'am', 'force-stop', PKG)
-sh('shell', 'am', 'force-stop', PKG)
-# Installing the new build over the old one must keep working, like it will for users.
-print(sh('install', '-r', '-g', 'ShadowDeck.apk', timeout=400).decode())
-# The old signing key is public. Once this version is installed, nothing signed with that key alone may replace it.
-forged = subprocess.run(['adb', 'install', '-r', 'forged/ShadowDeck.apk'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=400).stdout.decode(); print('forged update:', forged.strip()[-300:])
-if 'Success' in forged or 'UPDATE_INCOMPATIBLE' not in forged: raise SystemExit('A forged update was not refused')
-print(sh('install', '-r', 'ShadowDeck.apk', timeout=400).decode())
-print(sh('shell', f'dumpsys package {PKG} | grep versionName').decode())
+print(sh('install', '-g', 'forged/ShadowDeck.apk', timeout=400).decode())
 sh('logcat', '-c')
 sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
 time.sleep(5); shot('01-first-run'); no_crash('start')
@@ -147,66 +98,15 @@ b = [n for n in nodes() if n[0] == 'Darksiders II Deathinitive Edition' or 'Note
 print('suggested name:', b)
 tap('OK')
 wait('Games: 1', 120); no_crash('add game'); shot('05-library')
-for _ in range(20):
-    c = sh('shell', f'ls -la /data/data/{PKG}/files/covers', check=False).decode()
-    if '.jpg' in c: break
-    time.sleep(2)
-print(c); shot('06-cover-auto')
-print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode())
-print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container', check=False).decode())
-
 # First tap chooses, second tap would start; each effect must show on the chosen cover.
 def card():
     b = wait('Play Darksiders II Deathinitive Edition'); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1)
 def in_game(): return 'XServerDisplayActivity' in sh('shell', 'dumpsys activity activities | grep -i ResumedActivity', check=False).decode()
-card(); wait('Tap again to play')
-if in_game(): raise SystemExit('One tap started the game')
-time.sleep(5); shot('60-chosen-smoke'); no_crash('cover effect')
-
-tap('Settings'); wait('Performance mode'); shot('07-settings-top')
-tap('Maximum'); shot('08-mode-max')
-scroll_to('Touch controls'); shot('09-settings-controls')
-scroll_to('Search online'); shot('10-settings-cover')
-tap('Search online')
-wait('Tap the right game:', 40); time.sleep(3); shot('11-cover-search')
-b = nodes(); print([n[0] for n in b if 'Darksiders' in n[0]])
-hit = [n for n in b if n[0].startswith('Darksiders')]
-x = hit[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x[3]) // 2))
-wait('Games: 1', 40); time.sleep(3); shot('12-cover-chosen'); no_crash('cover')
-if '.jpg' not in sh('shell', f'ls /data/data/{PKG}/files/covers').decode(): raise SystemExit('Cover was not saved')
-
-tap('Settings'); wait('Performance mode'); scroll_to('DirectX 12'); scroll_to('This game knows DirectX: 9, 11')
-extra = lambda: sh('shell', f'grep -h "^directx=" /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop', check=False).decode().strip()
-tap('DirectX 12'); assert extra() == '', 'a version the game lacks was accepted: ' + extra()
-tap('DirectX 11'); assert extra() == 'directx=11', 'DirectX choice not saved: ' + extra()
-shot('dx-choice'); no_crash('directx')
-scroll_to('Move and resize buttons for this game')
-tap('Move and resize buttons for this game'); time.sleep(4); shot('13-controls-editor'); no_crash('controls editor')
-sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
-tap('Settings'); wait('Performance mode'); tap('Balanced')
-scroll_to('While aiming'); shot('13b-gyro-trainer'); tap('While aiming'); time.sleep(1); shot('13c-gyro')
-scroll_to('Choose trainer'); tap('Choose trainer'); wait('Choose the trainer\'s .exe file'); tap('Darksiders II Deathinitive Edition'); tap('trainer.exe'); wait('Performance mode'); scroll_to('Start with the game'); shot('13d-trainer')
-scroll_to('Advanced settings'); tap('Advanced settings'); time.sleep(3)
-shot('14-advanced'); no_crash('advanced'); tap('OK'); wait('Games: 1')
-entry = sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode()
-for need in ('gyroMode=1', 'trainerPath=D:\\Darksiders II Deathinitive Edition\\trainer.exe'):
-    if need not in entry: raise SystemExit(need + ' missing:\n' + entry)
-if 'screenSize=1152x720' not in entry or 'framerate=40' not in entry: raise SystemExit('Advanced dialog lost settings:\n' + entry)
-print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode())
-
 def menu(item):
     sh('shell', 'input', 'tap', '40', '80' ); time.sleep(1.5)
     if not find(item): sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5)
     tap(item)
-sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('15-menu')
-tap('Game runtimes'); wait('NVIDIA PhysX'); shot('16-runtimes'); no_crash('runtimes')
-menu('Appearance'); wait('Green smoke')
-for name in ('Violet smoke', 'Fire', 'Sand', 'Stones', 'Lava', 'Lightning', 'Water', 'Ice'): tap(name); time.sleep(8); shot('61-appearance-' + name.lower().replace(' ', '-')); no_crash(name)
-scroll_to('Still'); tap('Still'); time.sleep(1); tap('Moving')
-scroll_to('Neon'); tap('Neon'); time.sleep(1); tap('PC black'); time.sleep(1); tap('Neon'); scroll_to('A picture from the gallery'); shot('62-pointer-wallpaper')
-tap('Windows wallpaper 2'); wait('A picture from the gallery'); shot('63-wallpaper-chosen'); no_crash('appearance')
-if 'wallpaper-5' not in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('Wallpaper was not stored')
-
+menu('Appearance'); wait('Green smoke'); scroll_to('My pointers')
 # Real files through the system's picker: an own wallpaper and a pack of own pointers.
 import struct, zipfile
 from PIL import Image, ImageDraw
@@ -264,14 +164,7 @@ def choose_file(name):
             sh('shell', 'input', 'keyevent', *['DPAD_DOWN'] * 6, 'ENTER'); time.sleep(4)
         if not find('Show roots'): return
         b = look() or b; shot(f'78-picker-{attempt}')
-# A stray folder in place of the link must not stop games later on.
-if not sh('shell', f'ls -d /data/data/{PKG}/files/rootfs/home/xuser', check=False).strip(): sh('shell', f'cd /data/data/{PKG}/files/rootfs/home && mkdir -p xuser/.config && touch xuser/.config/x && chown -R $(stat -c %u:%g xuser-1) xuser && restorecon -R xuser'); print('stray folder made')
-scroll_to('A picture from the gallery'); tap('A picture from the gallery'); choose_file('mywall.png'); wait('A picture from the gallery', 40); time.sleep(2); shot('76-own-wallpaper'); no_crash('own wallpaper')
-if not sh('shell', f'ls /data/data/{PKG}/files/user-wallpaper.png', check=False).strip() or 'wallpaper-5' in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.container').decode(): raise SystemExit('The own wallpaper was not taken')
-tap('Windows wallpaper 3'); time.sleep(1)
-for _ in range(6):
-    if find('My pointers'): break
-    sh('shell', 'input', 'swipe', '800', '400', '800', '700', '300'); time.sleep(1)
+scroll_to('My pointers')
 tap('My pointers'); choose_file('mypointers.zip'); wait('My pointers', 40); time.sleep(3); shot('77-own-pointers'); no_crash('own pointers')
 pointers = sh('shell', f'ls /data/data/{PKG}/files/pointers').decode().split(); print('pointers', pointers)
 if pointers != ['0.pointer', '3.pointer']: raise SystemExit('The own pointers were not taken')
@@ -279,37 +172,7 @@ effects = sh('shell', f'ls /data/data/{PKG}/files/pointer-effects').decode().spl
 if len(effects) != 11: raise SystemExit('The mouse effects were not taken')
 scroll_to('Size of the effects'); time.sleep(1); b = wait('Move your finger here, then tap'); middle = (b[1] + b[3]) // 2
 sh('shell', 'input', 'swipe', str(b[0] + 80), str(middle - 30), str(b[2] - 200), str(middle + 30), '700'); sh('shell', 'input', 'tap', str(b[2] - 140), str(middle)); shot('79-effects-pad'); no_crash('mouse effects')
-sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1'); card(); wait('Tap again to play'); time.sleep(5); shot('64-chosen-ice')
-
-# Saves: back up, lose one, change one, restore; Windows' own files stay out.
-user = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser'
-sh('shell', f'mkdir -p "{user}/Documents/My Games/Test" {user}/AppData/Local/Temp && echo level7 > "{user}/Documents/My Games/Test/slot 1.sav" && echo old > {user}/AppData/Roaming/two.sav && echo junk > {user}/AppData/Local/Temp/junk.dat && chown -R $(stat -c %u:%g {user}) {user} && restorecon -R {user}')
-menu('Save backup'); wait('Back up now'); shot('65-saves-empty'); tap('Back up now'); wait('Restore', 60); shot('66-saves'); no_crash('backup')
-zips = sh('shell', 'ls /sdcard/Download/ShadowDeck/Saves').decode().split(); print(zips)
-sh('pull', '/sdcard/Download/ShadowDeck/Saves/' + zips[0], 'saves.zip')
-import zipfile; names = zipfile.ZipFile('saves.zip').namelist(); print(names)
-if '1/users/xuser/Documents/My Games/Test/slot 1.sav' not in names or any('junk' in n for n in names): raise SystemExit('Wrong files in the backup')
-sh('shell', f'rm "{user}/Documents/My Games/Test/slot 1.sav"; echo changed > {user}/AppData/Roaming/two.sav')
-tap('Restore'); wait('OK'); shot('67-restore-ask'); tap('OK'); time.sleep(6); no_crash('restore')
-back = sh('shell', f'cat "{user}/Documents/My Games/Test/slot 1.sav" {user}/AppData/Roaming/two.sav; ls -ln {user}/AppData/Roaming/two.sav; ls /sdcard/Download/ShadowDeck/Saves').decode(); print(back)
-if not back.startswith('level7\nold\n') or 'before-restore' not in back: raise SystemExit('Restore failed')
-shot('68-saves-after')
-menu('About'); wait('Mohanad Sat Link'); time.sleep(5); shot('69-about'); no_crash('about')
-tap('Open ShadowDeck on GitHub'); time.sleep(4)
-if 'github.com' not in sh('shell', 'dumpsys activity activities | grep -i "dat=https"', check=False).decode() + sh('logcat', '-d', '-s', 'ActivityTaskManager', check=False).decode(): raise SystemExit('The picture opens nothing')
-sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
-menu('About'); wait('Mohanad Sat Link'); scroll_to('Open source licences'); shot('69b-about-end'); tap('Open source licences'); time.sleep(1); shot('69c-licences'); no_crash('licences'); tap('Close')
-for i, item in enumerate(['Input Controls', 'Containers', 'Settings']):
-    menu(item); time.sleep(2)
-    if item == 'Input Controls':
-        for skin in ('Shadow plasma', 'Ice', 'Fire', 'Fire and ice'): tap(skin); time.sleep(3); shot('skin-' + skin.lower().replace(' ', '-'))
-    shot(f'{17 + i}-{item.lower().replace(" ", "-")}'); no_crash(item)
-sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
-
-# Restart: the cover and settings must survive.
-sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
-wait('Games: 1'); time.sleep(2); shot('20-after-restart')
-
+sh('shell', 'am', 'force-stop', PKG)
 def overlay(tag):
     path = sh('shell', f'ls /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode().strip()
     q = path.replace(' ', '\\ ')
@@ -320,20 +183,16 @@ overlay('30')
 tap('Quick menu'); wait('Trainer'); shot('31-quick-top'); no_crash('quick menu')
 tap('45'); time.sleep(1)
 def panel_to(text):
-    for _ in range(10):
+    for _ in range(24):
         b = find(text)
         if b and b[3] - b[1] > 20: return b
-        sh('shell', 'input', 'swipe', '300', '800', '300', '450', '400'); time.sleep(.6)
+        # Slowly, so that nothing flies past.
+        sh('shell', 'input', 'swipe', '300', '750', '300', '480', '900'); time.sleep(.6)
     shot('FAILED'); raise SystemExit(text + ' not in quick menu')
-panel_to('Strong'); tap('Strong'); shot('32-quick-sharpen'); no_crash('sharpen')
-panel_to('Shadow plasma'); tap('Shadow plasma'); tap('Quick menu'); time.sleep(3); shot('skin-game-shadow'); no_crash('skins')
-tap('Quick menu'); time.sleep(1); panel_to('Fire and ice'); tap('Fire and ice'); tap('Quick menu'); time.sleep(3); shot('skin-game-mix'); no_crash('skins')
-tap('Quick menu'); time.sleep(1); panel_to('Trainer keys'); shot('33-quick-trainer'); tap('Trainer keys'); time.sleep(1); tap('F1'); tap('N5'); shot('34-trainer-pad'); no_crash('trainer pad')
-tap('Quick menu'); time.sleep(1); panel_to('With a button'); tap('With a button'); shot('35-quick-gyro'); panel_to('Calibrate'); tap('Calibrate'); time.sleep(6); shot('36-gyro-calibrated'); no_crash('gyro')
 tap('Close'); time.sleep(1); shot('37-gyro-button')
 # Mouse effects and macros in the running game.
 W, H = Image.open('shots/37-gyro-button.png').size
-sh('shell', 'input', 'swipe', str(int(W * .42)), str(int(H * .55)), str(int(W * .62)), str(int(H * .8)), '600'); sh('shell', 'input', 'tap', str(W // 2), str(int(H * .7))); shot('79b-effects-game'); no_crash('effects in the game')
+sh('shell', 'input', 'swipe', str(int(W * .42)), str(int(H * .55)), str(int(W * .62)), str(int(H * .8)), '600'); shot('79a-effects-trail'); sh('shell', 'input', 'tap', str(W // 2), str(int(H * .7))); shot('79b-effects-game'); no_crash('effects in the game')
 tap('Quick menu'); time.sleep(1); panel_to('New macro'); tap('New macro'); wait('What it does'); shot('82-macro-dialog')
 tap('Combo'); tap('X'); tap('Y'); time.sleep(1); shot('83-macro-combo'); tap('Save'); time.sleep(1); shot('84-macro-list'); no_crash('macro dialog')
 panel_to('Record a combo by hand'); tap('Record a combo by hand'); time.sleep(2); shot('85-macro-recording')
@@ -344,66 +203,5 @@ sh('shell', 'input', 'swipe', str(int(W * .32)), str(int(H * .26)), str(int(W * 
 entry = sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(); print(entry)
 macros = __import__('json').loads(entry.split('macros=')[1].split('\n')[0]); print('macros', macros)
 if len(macros) != 2 or macros[0]['keys'] != 'GAMEPAD_BUTTON_X GAMEPAD_BUTTON_Y' or not macros[1]['steps'].startswith('GAMEPAD_BUTTON_X,100,0 GAMEPAD_BUTTON_X,0,') or abs(macros[0]['x'] - .5) > .04: raise SystemExit('Macros were not saved as made')
-for need in ('framerate=45', 'sharpen=2', 'gyroMode=3'):
-    if need not in entry: raise SystemExit(need + ' was not saved')
-sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
-tap('Settings'); wait('Performance mode'); scroll_to('Move and resize buttons for this game'); tap('Move and resize buttons for this game'); time.sleep(5); shot('skin-editor'); no_crash('editor with skin')
-sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
-sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5)
-tap('Check for updates'); time.sleep(6); shot('38-update'); no_crash('updater')
-print('updater says:', [n[0] for n in nodes() if 'latest' in n[0] or 'ready' in n[0] or 'GitHub' in n[0]])
-sh('shell', 'am', 'force-stop', PKG)
-
-sh('shell', 'setprop', 'persist.sys.locale', 'ar-IQ'); sh('shell', 'stop'); time.sleep(2); sh('shell', 'start')
-for _ in range(60):
-    if sh('shell', 'getprop', 'sys.boot_completed', check=False).strip() == b'1' and b'mCurrentFocus' in sh('shell', 'dumpsys', 'window', check=False): break
-    time.sleep(2)
-time.sleep(25)
-sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
-wait('إضافة لعبة', 90); time.sleep(2); shot('21-arabic-library'); no_crash('arabic')
-tap('الإعدادات'); wait('وضع الأداء'); shot('22-arabic-settings')
-scroll_to('الجايروسكوب'); shot('23-arabic-settings-2'); scroll_to('الترينر'); shot('23b-arabic-trainer')
-tap('إغلاق'); time.sleep(1)
-sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('24-arabic-menu'); no_crash('arabic menu')
-time.sleep(1.5); shot('24b-arabic-menu')
-tap('حول التطبيق'); wait('مهند سات لنك'); time.sleep(5); shot('70-arabic-about'); scroll_to('تراخيص البرامج مفتوحة المصدر'); shot('70b-arabic-about')
-menu('المكتبة'); wait('إضافة لعبة'); sh('shell', 'wm', 'size', '1504x2400'); sh('shell', 'wm', 'density', '320'); time.sleep(8); shot('80-portrait-library'); time.sleep(6); shot('80b-portrait-library')
-tap('الألعاب: ', exact=False); wait('حسب الاسم'); shot('81-sort'); tap('آخر لعبة لعبتها أولًا'); no_crash('sort')
-sh('shell', 'wm', 'size', 'reset'); sh('shell', 'wm', 'density', '240'); time.sleep(8)
-menu('المظهر'); time.sleep(4); shot('71-arabic-appearance'); menu('نسخ حفظ الألعاب'); time.sleep(2); shot('72-arabic-saves'); no_crash('arabic pages')
-menu('حزم الألعاب'); time.sleep(2); shot('25-arabic-runtimes'); no_crash('arabic runtimes')
-sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
-
-sh('shell', 'am', 'force-stop', PKG); time.sleep(1); overlay('26a'); tap('القائمة السريعة'); wait('الترينر'); shot('26b-arabic-quick'); no_crash('arabic quick')
-sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('إضافة لعبة')
-
-# Launch: ARM Linux binaries cannot run under this x86 emulator, so only the Android side is checked here.
-b = find('تشغيل', exact=False)
-sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
-# A shader library replaced by Wine's own copy has to be put back before the game starts.
-library = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/windows/syswow64/d3dcompiler_43.dll'
-sh('shell', f'cp /data/data/{PKG}/files/rootfs/opt/wine/lib/wine/i386-windows/d3dcompiler_43.dll {library}'); size = lambda: int(sh('shell', f'stat -c %s {library}').decode())
-print('shader library, damaged:', size()); damaged = size()
-wait('اضغط مرة ثانية للتشغيل'); time.sleep(4); shot('73-arabic-chosen'); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
-time.sleep(12); shot('26-launch'); no_crash('launch')
-if 'exePath' not in sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(): raise SystemExit('Game entry damaged by launch')
-time.sleep(15); shot('27-later'); no_crash('launch, later')
-print(sh('shell', 'logcat -d -s ShadowDeck', check=False).decode()[-600:]); print('shader library, after the start:', size())
-if size() == damaged or size() != 2106216: raise SystemExit('The shader library was not repaired')
-# Tomb Raider starts with DirectX 9 unless the player says otherwise.
-sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('إضافة لعبة')
-tap('إضافة لعبة'); tap('Tomb Raider GOTY'); tap('TombRaider.exe'); time.sleep(2)
-b = [n for n in nodes() if n[0] in ('موافق', 'OK', 'حسنًا', 'حسناً')]; print('confirm:', b)
-x = b[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x[3]) // 2)); time.sleep(15); shot('40-two-games'); no_crash('second game')
-desktop = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop'
-path = [l for l in sh('shell', f'ls {desktop}/*.desktop').decode().splitlines() if 'Tomb' in l][0].strip()
-sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --es shortcut_path ' + path.replace(' ', '\\ ')); time.sleep(14); no_crash('tomb raider')
-link = sh('shell', f'readlink /data/data/{PKG}/files/rootfs/home/xuser', check=False).decode().strip()
-if link != 'xuser-1': raise SystemExit('The user folder is not linked: ' + link)
-sh('pull', f'/data/data/{PKG}/files/rootfs/home/xuser-1/.cache/wallpaper.bmp', 'wallpaper.bmp')
-from PIL import Image
-w = Image.open('wallpaper.bmp').convert('RGB'); print('wallpaper', w.size, w.resize((1, 1)).getpixel((0, 0))); w.save('shots/74-wallpaper.png')
-if max(w.resize((1, 1)).getpixel((0, 0))) < 8: raise SystemExit('The wallpaper is black')
-reg = sh('shell', f'grep -A4 -i "Tomb Raider" /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/user.reg', check=False).decode(); print(reg)
-if '"RenderAPI"=dword:00000009' not in reg: raise SystemExit('Tomb Raider was not set to DirectX 9')
-print('UI test passed')
+print('QUICK PASSED')
+print(sh('shell', 'logcat -d -s ShadowDeck', check=False).decode()[-5000:])

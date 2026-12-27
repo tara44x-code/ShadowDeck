@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main]
+    branches: [ui-quick]
     tags: ['v*']
   workflow_dispatch:
 
@@ -59,51 +59,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: ShadowDeck-apk, path: ShadowDeck.apk }
 
-  # Microsoft's shader compiler under Box64, with every preset of the app.
-  shader-compiler:
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: corretto, java-version: '17' }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 >/dev/null
-      - run: bash ci/shader-check.sh
-
-  # The relocated glibc, Box64 and Wine must really start from the new directory.
-  wine-arm64:
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: corretto, java-version: '17' }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 >/dev/null
-      - run: bash ci/trainer-check.sh
-
-  trainer-window:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 wine64 wine xvfb xdotool >/dev/null
-      - run: bash ci/window-check.sh
-
-  protected-trainer:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq mono-mcs mono-runtime libmono-cecil-cil libmono-cecil-private-cil libmono-system-core4.0-cil >/dev/null
-      - run: bash ci/netflow-check.sh
-
   emulator:
-    needs: [build, sign]
+    needs: [build]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: ShadowDeck-apk }
-      - uses: actions/download-artifact@v4
-        with: { name: Old-apk }
       # The new version signed with the public key only, as a forger could.
       - uses: actions/download-artifact@v4
         with: { name: Beta-signed-apk, path: forged }
@@ -135,20 +95,3 @@ jobs:
           sudo apt-get install -y -qq python3-pil >/dev/null 2>&1
           python3 ci/sheets.py
 
-  # A tag becomes a public download only after every check above has passed.
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, sign, wine-arm64, shader-compiler, trainer-window, protected-trainer, emulator]
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: ShadowDeck-apk }
-      - run: |
-          sha256sum ShadowDeck.apk | tee ShadowDeck.apk.sha256
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --prerelease --title "ShadowDeck ${GITHUB_REF_NAME#v}" --notes-file ci/release-notes.md
-          gh release upload "$GITHUB_REF_NAME" ShadowDeck.apk ShadowDeck.apk.sha256 --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}

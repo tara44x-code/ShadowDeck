@@ -402,4 +402,136 @@ public class DeckTest {
         assertEquals("syswow64/d3dcompiler_43 system32/d3dx9_43", ShaderLibraries.damaged(windows));
         assertTrue(ShaderLibraries.overrides("mscoree=d").startsWith("mscoree=d;d3dcompiler_33,"));
     }
+
+    private static final String EFFECTS = "TRAIL_ON := false ; true\nTRAIL_ONLY_ARROW := true\nTRAIL_SPACING := 20\nTRAIL_MAX := 9\nFX := A_ScriptDir \"\\pics\\\"\n" +
+        "; OLD := Seq(\"old\", 5)\nA := Seq(\"bat\", 12)\nB := Seq(\"ember\", 10)\nC := Seq(\"burst\", 16)\n~LButton:: Click3(C, 32)\n" +
+        "        k := Mod(nTrail, 3)\n        frames := (k = 0 || k = 2) ? A : B\n        vy := (frames = A) ? -Random(10, 20) / 10 : Random(4, 14) / 10\n" +
+        "        PlayFx(frames, 38, x + 8 + Random(-5, 5), y + 12 + Random(-5, 5), Random(-14, 14) / 10, vy, false)\n";
+
+    @Test
+    public void mouseEffectScriptIsReadAndPlayed() {
+        assertEquals(null, MouseEffects.read("MsgBox \"hello\""));
+        MouseEffects.Pack pack = MouseEffects.read(EFFECTS);
+        assertEquals(3, pack.sequences.size());
+        assertEquals("bat01.png bat12.png", pack.sequences.get(0).file(0)+" "+pack.sequences.get(0).file(11));
+        assertEquals("[0, 1, 0]", java.util.Arrays.toString(pack.trail));
+        assertEquals("pics 20 9 38 8 12 false", pack.folder+" "+pack.spacing+" "+pack.most+" "+pack.trailTime+" "+pack.offsetX+" "+pack.offsetY+" "+pack.trailOn);
+        assertEquals(2, pack.click[MouseEffects.LEFT]);
+        assertEquals(-1, pack.click[MouseEffects.RIGHT]);
+        assertEquals(-1f, pack.sequences.get(0).slowest, 0);
+        assertEquals(1.4f, pack.sequences.get(1).fastest, 0);
+
+        java.util.LinkedHashSet<String> files = new java.util.LinkedHashSet<>(java.util.Collections.singleton("P/Effects/a.ahk"));
+        for (MouseEffects.Sequence sequence : pack.sequences) for (int i = 0; i < sequence.count; i++) files.add("P/Effects/Pics/"+sequence.file(i));
+        assertEquals(38, OwnEffects.find(pack, "P/Effects/a.ahk", files).size());
+        files.remove("P/Effects/Pics/burst16.png");
+        assertEquals(null, OwnEffects.find(pack, "P/Effects/a.ahk", files));
+
+        int[] seen = new int[1];
+        MouseEffects.Painter count = (sequence, frame, x, y) -> seen[0]++;
+        MouseEffects effects = new MouseEffects(pack, true, true, false, 1, 1);
+        for (int i = 0; i <= 60; i++) effects.move(i * 10, 50, true, i);
+        assertTrue(effects.paint(60, count));
+        assertEquals(9, seen[0]);
+        effects.click(MouseEffects.LEFT, 5, 5, 60);
+        seen[0] = 0;
+        effects.paint(61, count);
+        assertEquals(10, seen[0]);
+        assertTrue(!effects.paint(2000, count));
+        // Other pointers leave no trail, and a jump draws no line.
+        for (int i = 0; i < 20; i++) effects.move(600 + i * 10, 50, false, 2000);
+        effects.move(10, 900, true, 2001);
+        assertTrue(!effects.paint(2001, count));
+    }
+
+    /** Runs jobs in the order of their time. */
+    private static class PretendedClock implements MacroRunner.Clock {
+        final java.util.ArrayList<Object[]> jobs = new java.util.ArrayList<>();
+        long now;
+
+        @Override
+        public void later(Runnable job, long delay) {
+            jobs.add(new Object[]{now + delay, job});
+        }
+
+        @Override
+        public void cancel(Runnable job) {
+            jobs.removeIf((entry) -> entry[1] == job);
+        }
+
+        void until(long time) {
+            while (true) {
+                Object[] first = null;
+                for (Object[] job : jobs) if ((long)job[0] <= time && (first == null || (long)job[0] < (long)first[0])) first = job;
+                if (first == null) break;
+                jobs.remove(first);
+                now = (long)first[0];
+                ((Runnable)first[1]).run();
+            }
+            now = time;
+        }
+    }
+
+    @Test
+    public void macrosPressAndAlwaysLetGo() {
+        PretendedClock clock = new PretendedClock();
+        StringBuilder log = new StringBuilder();
+        MacroRunner.Target target = (binding, down, value) -> log.append(clock.now).append(binding.toString().replace("BUTTON ", "")).append(down ? "+" : "-").append(' ');
+        com.winlator.inputcontrols.Binding x = com.winlator.inputcontrols.Binding.GAMEPAD_BUTTON_X, y = com.winlator.inputcontrols.Binding.GAMEPAD_BUTTON_Y;
+
+        Macro macro = new Macro();
+        macro.keys.add(x);
+        MacroRunner runner = new MacroRunner(macro, clock, target);
+        runner.press();
+        clock.until(120);
+        runner.release();
+        clock.until(1000);
+        assertEquals("0X+ 50X- 100X+ 150X- ", log.toString());
+        assertTrue(!runner.isRunning());
+
+        log.setLength(0);
+        macro.mode = Macro.COMBO;
+        macro.keys.add(y);
+        runner.press();
+        runner.release();
+        clock.until(3000);
+        assertEquals("1000X+ 1060X- 1100Y+ 1160Y- ", log.toString());
+
+        log.setLength(0);
+        macro.mode = Macro.HOLD;
+        runner.press();
+        runner.release();
+        clock.until(4000);
+        assertTrue(runner.isRunning());
+        runner.press();
+        assertEquals("3000X+ 3000Y+ 4000X- 4000Y- ", log.toString());
+
+        log.setLength(0);
+        macro.mode = Macro.RAPID;
+        runner.press();
+        runner.stop();
+        clock.until(5000);
+        assertEquals("4000X+ 4000Y+ 4000X- 4000Y- ", log.toString());
+    }
+
+    @Test
+    public void combosAreRecordedByHand() {
+        com.winlator.inputcontrols.Binding a = com.winlator.inputcontrols.Binding.GAMEPAD_BUTTON_A, down = com.winlator.inputcontrols.Binding.GAMEPAD_LEFT_THUMB_DOWN, up = com.winlator.inputcontrols.Binding.GAMEPAD_LEFT_THUMB_UP;
+        Macro.Recorder recorder = new Macro.Recorder();
+        recorder.hear(up, false, 0, 500);
+        recorder.hear(down, true, 0.8f, 1000);
+        recorder.hear(up, true, 0.8f, 1000);
+        recorder.hear(down, true, 0.85f, 1010);
+        recorder.hear(a, true, 0, 1100);
+        recorder.hear(a, false, 0, 1180);
+        Macro macro = new Macro();
+        macro.recorded.addAll(recorder.finish(9000));
+        assertEquals(4, macro.recorded.size());
+        assertEquals(1, macro.presses());
+        assertEquals(380, macro.length());
+        assertEquals(0.8f, macro.recorded.get(0).value, 0);
+        assertEquals(up, macro.recorded.get(3).binding);
+        assertEquals(0, macro.recorded.get(3).value, 0);
+        assertEquals(-1, Macro.pressed(up), 0);
+    }
 }

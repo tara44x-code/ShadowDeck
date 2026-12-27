@@ -17,6 +17,7 @@ import com.winlator.core.GPUHelper;
 import com.winlator.core.ImageUtils;
 import com.winlator.math.Mathf;
 import com.winlator.math.XForm;
+import com.winlator.deck.OwnEffects;
 import com.winlator.deck.PointerShapes;
 import com.winlator.renderer.material.CursorMaterial;
 import com.winlator.renderer.material.ScreenMaterial;
@@ -60,7 +61,10 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     private boolean cursorVisible = true;
     private float cursorScale = 1.0f;
     private PointerShapes pointerShapes;
-    private final Runnable nextPointerFrame = this::requestPointerFrame;
+    private final Runnable nextPointerFrame = this::requestPointerFrame, nextEffectFrame = this::requestPointerFrame;
+    private OwnEffects mouseEffects;
+    /** As drawn last: the main arrow or a pointer of the game itself, and whether there is one at all. */
+    private volatile boolean arrowShown, pointerShown;
     private int cursorBackColor = 0xffffff;
     private int cursorForeColor = 0x000000;
     private boolean screenOffsetYRelativeToCursor = false;
@@ -153,6 +157,7 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
         renderWindows();
         if (cursorVisible) renderCursor();
+        else pointerShown = false;
     }
 
     @Override
@@ -194,7 +199,27 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
     @Override
     public void onPointerMove(short x, short y) {
+        if (mouseEffects != null && pointerShown) mouseEffects.move(xServer.pointer.getClampedX(), xServer.pointer.getClampedY(), arrowShown, SystemClock.uptimeMillis());
         xServerView.requestRender();
+    }
+
+    @Override
+    public void onPointerButtonPress(Pointer.Button button) {
+        int index = button == Pointer.Button.BUTTON_LEFT ? 0 : button == Pointer.Button.BUTTON_MIDDLE ? 1 : button == Pointer.Button.BUTTON_RIGHT ? 2 : -1;
+        if (mouseEffects == null || !pointerShown || index < 0) return;
+        mouseEffects.click(index, xServer.pointer.getClampedX(), xServer.pointer.getClampedY(), SystemClock.uptimeMillis());
+        xServerView.requestRender();
+    }
+
+    /** Below the pointer, and only while the game shows one. */
+    private void renderMouseEffects() {
+        cursorMaterial.setUniformFloat(cursorMaterial.uniforms.ownColors, 1);
+        boolean more = mouseEffects.paint(SystemClock.uptimeMillis(), this::renderCursorDrawable);
+        cursorMaterial.setUniformFloat(cursorMaterial.uniforms.ownColors, 0);
+        if (more) {
+            xServerView.removeCallbacks(nextEffectFrame);
+            xServerView.postDelayed(nextEffectFrame, 16);
+        }
     }
 
     private void renderCursorDrawable(Drawable drawable, int x, int y) {
@@ -297,8 +322,15 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
             short x = xServer.pointer.getClampedX();
             short y = xServer.pointer.getClampedY();
 
+            int shape = cursor == null ? 0 : pointerShapes != null && cursor.isVisible() ? pointerShapes.shapeOf(cursor) : Cursor.SHAPE_OWN;
+            arrowShown = shape <= 0;
+            pointerShown = cursor == null || cursor.isVisible();
+            if (mouseEffects != null) {
+                if (pointerShown) renderMouseEffects();
+                else mouseEffects.clear();
+            }
+
             if (cursor != null) {
-                int shape = pointerShapes != null && cursor.isVisible() ? pointerShapes.shapeOf(cursor) : Cursor.SHAPE_OWN;
                 if (shape >= 0) renderPointerShape(shape, x, y);
                 else if (cursor.isVisible()) renderCursorDrawable(cursor.cursorImage, x - cursor.hotSpotX, y - cursor.hotSpotY);
             }
@@ -398,6 +430,11 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     /** Set before the first frame; null draws what Wine sends. */
     public void setPointerShapes(PointerShapes pointerShapes) {
         this.pointerShapes = pointerShapes;
+    }
+
+    /** Set before the first frame; null for none. */
+    public void setMouseEffects(OwnEffects mouseEffects) {
+        this.mouseEffects = mouseEffects;
     }
 
     public float getCursorScale() {

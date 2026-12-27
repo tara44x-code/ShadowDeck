@@ -220,6 +220,28 @@ spin = [chunk(b'icon', cur(lambda d: d.pieslice([6, 6, 42, 42], k * 90, k * 90 +
 ani = b'ACON' + chunk(b'anih', struct.pack('<9I', 36, 4, 4, 0, 0, 0, 0, 8, 1)) + chunk(b'LIST', b'fram' + b''.join(spin))
 with zipfile.ZipFile('mypointers.zip', 'w') as z:
     z.writestr('pack/first.cur', arrow); z.writestr('pack/second.ani', chunk(b'RIFF', ani)); z.writestr('pack/install.inf', '[Strings]\r\npointer = "first.cur"\r\nbusy = "second.ani"\r\n')
+# Mouse effects in the usual form: a script (never run) beside its pictures. Slow pictures, so that a screenshot catches them.
+script = r"""TRAIL_ON := true ; comment
+TRAIL_ONLY_ARROW := true
+TRAIL_SPACING := 14
+FX := A_ScriptDir "\fx\"
+STAR := Seq("star", 3)
+DUST := Seq("dust", 3)
+BOOM := Seq("boom", 4)
+~LButton:: Click3(BOOM, 900)
+~RButton:: Click3(BOOM, 900)
+        k := Mod(nTrail, 2)
+        frames := (k = 0) ? STAR : DUST
+        vy := (frames = STAR) ? -Random(10, 20) / 10 : Random(4, 14) / 10
+        PlayFx(frames, 990, x + 8 + Random(-5, 5), y + 12 + Random(-5, 5), Random(-14, 14) / 10, vy, false)
+"""
+import io
+def png(color, side):
+    im = Image.new('RGBA', (side, side)); ImageDraw.Draw(im).ellipse([2, 2, side - 3, side - 3], fill=color); out = io.BytesIO(); im.save(out, 'PNG'); return out.getvalue()
+with zipfile.ZipFile('mypointers.zip', 'a') as z:
+    z.writestr('pack/Effects/MyEffects.ahk', script.replace('\n', '\r\n'))
+    for name, count, side, color in (('star', 3, 30, (255, 220, 0, 230)), ('dust', 3, 24, (0, 255, 160, 230)), ('boom', 4, 150, (255, 80, 0, 160))):
+        for k in range(count): z.writestr(f'pack/Effects/fx/{name}{k + 1:02}.png', png(color, side))
 Image.radial_gradient('L').resize((1600, 1000)).convert('RGB').point(lambda v: min(255, v + 40)).save('mywall.png')
 for f in ('mypointers.zip', 'mywall.png'):
     sh('push', f, '/sdcard/Download/' + f); sh('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + f)
@@ -253,6 +275,10 @@ for _ in range(6):
 tap('My pointers'); choose_file('mypointers.zip'); wait('My pointers', 40); time.sleep(3); shot('77-own-pointers'); no_crash('own pointers')
 pointers = sh('shell', f'ls /data/data/{PKG}/files/pointers').decode().split(); print('pointers', pointers)
 if pointers != ['0.pointer', '3.pointer']: raise SystemExit('The own pointers were not taken')
+effects = sh('shell', f'ls /data/data/{PKG}/files/pointer-effects').decode().split(); print('effects', effects)
+if len(effects) != 11: raise SystemExit('The mouse effects were not taken')
+scroll_to('Size of the effects'); time.sleep(1); b = wait('Move your finger here, then tap'); middle = (b[1] + b[3]) // 2
+sh('shell', 'input', 'swipe', str(b[0] + 80), str(middle - 30), str(b[2] - 200), str(middle + 30), '700'); sh('shell', 'input', 'tap', str(b[2] - 140), str(middle)); shot('79-effects-pad'); no_crash('mouse effects')
 sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1'); card(); wait('Tap again to play'); time.sleep(5); shot('64-chosen-ice')
 
 # Saves: back up, lose one, change one, restore; Windows' own files stay out.
@@ -305,7 +331,19 @@ tap('Quick menu'); time.sleep(1); panel_to('Fire and ice'); tap('Fire and ice');
 tap('Quick menu'); time.sleep(1); panel_to('Trainer keys'); shot('33-quick-trainer'); tap('Trainer keys'); time.sleep(1); tap('F1'); tap('N5'); shot('34-trainer-pad'); no_crash('trainer pad')
 tap('Quick menu'); time.sleep(1); panel_to('With a button'); tap('With a button'); shot('35-quick-gyro'); panel_to('Calibrate'); tap('Calibrate'); time.sleep(6); shot('36-gyro-calibrated'); no_crash('gyro')
 tap('Close'); time.sleep(1); shot('37-gyro-button')
+# Mouse effects and macros in the running game.
+W, H = Image.open('shots/37-gyro-button.png').size
+sh('shell', 'input', 'swipe', str(int(W * .42)), str(int(H * .55)), str(int(W * .62)), str(int(H * .8)), '600'); sh('shell', 'input', 'tap', str(W // 2), str(int(H * .7))); shot('79b-effects-game'); no_crash('effects in the game')
+tap('Quick menu'); time.sleep(1); panel_to('New macro'); tap('New macro'); wait('What it does'); shot('82-macro-dialog')
+tap('Combo'); tap('X'); tap('Y'); time.sleep(1); shot('83-macro-combo'); tap('Save'); time.sleep(1); shot('84-macro-list'); no_crash('macro dialog')
+panel_to('Record a combo by hand'); tap('Record a combo by hand'); time.sleep(2); shot('85-macro-recording')
+# The new button plays X and Y, and the recorder hears both.
+sh('shell', 'input', 'tap', str(int(W * .32)), str(int(H * .26))); time.sleep(1.5); tap('Quick menu'); wait('Recorded: 2 presses', exact=False); shot('86-macro-recorded'); tap('Save'); time.sleep(1)
+tap('Quick menu'); time.sleep(1); panel_to('Move macro buttons'); tap('Move macro buttons'); time.sleep(1)
+sh('shell', 'input', 'swipe', str(int(W * .32)), str(int(H * .26)), str(int(W * .5)), str(int(H * .5)), '600'); time.sleep(1); shot('87-macro-moving'); tap('Quick menu'); time.sleep(1); shot('88-macro-moved'); no_crash('macros')
 entry = sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode(); print(entry)
+macros = __import__('json').loads(entry.split('macros=')[1].split('\n')[0]); print('macros', macros)
+if len(macros) != 2 or macros[0]['keys'] != 'GAMEPAD_BUTTON_X GAMEPAD_BUTTON_Y' or not macros[1]['steps'].startswith('GAMEPAD_BUTTON_X,100,0 GAMEPAD_BUTTON_X,0,') or abs(macros[0]['x'] - .5) > .04: raise SystemExit('Macros were not saved as made')
 for need in ('framerate=45', 'sharpen=2', 'gyroMode=3'):
     if need not in entry: raise SystemExit(need + ' was not saved')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')

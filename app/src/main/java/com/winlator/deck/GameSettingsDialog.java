@@ -41,6 +41,7 @@ public class GameSettingsDialog extends DeckDialog {
         picture();
         directX();
         controls();
+        macros();
         gyro();
         trainer();
         cover();
@@ -179,6 +180,10 @@ public class GameSettingsDialog extends DeckDialog {
 
         String[] pad = {context.getString(R.string.deck_pad_hide), context.getString(R.string.deck_pad_keep)};
         section(R.string.deck_pad, 0, DeckUi.chips(context, pad, shortcut.getExtra("keepTouchControls").equals("1") ? 1 : 0, (index) -> put("keepTouchControls", index == 1 ? "1" : null)));
+    }
+
+    private void macros() {
+        section(R.string.deck_macros, R.string.deck_macros_hint, MacroSection.build(context, shortcut, null, () -> {}));
     }
 
     private void gyro() {

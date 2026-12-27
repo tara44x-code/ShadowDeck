@@ -19,6 +19,8 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import com.winlator.deck.ButtonSkins;
+import com.winlator.deck.Macro;
+import com.winlator.deck.MacroRunner;
 import com.winlator.deck.SkinPainter;
 import com.winlator.inputcontrols.Binding;
 import com.winlator.inputcontrols.ControlElement;
@@ -34,6 +36,7 @@ import com.winlator.xserver.XServer;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -64,6 +67,12 @@ public class InputControlsView extends View {
     private boolean showTouchscreenControls = true;
     private final ButtonSkins skins = new ButtonSkins(this);
     private int skin = SkinPainter.CLASSIC;
+    /** Buttons of the running game that lie on top of the layout. */
+    private final ArrayList<ControlElement> macros = new ArrayList<>();
+    private int macrosPlacedFor;
+    private boolean arrangingMacros;
+    private ControlElement draggedMacro;
+    private Macro.Recorder recorder;
 
     public InputControlsView(Context context) {
         super(context);
@@ -73,6 +82,92 @@ public class InputControlsView extends View {
         setFocusableInTouchMode(true);
         setBackgroundColor(0x00000000);
         setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    public void setMacros(List<Macro> list) {
+        stopMacros();
+        macros.clear();
+        macrosPlacedFor = 0;
+        MacroRunner.Clock clock = new MacroRunner.Clock() {
+            @Override
+            public void later(Runnable job, long delay) {
+                postDelayed(job, delay);
+            }
+
+            @Override
+            public void cancel(Runnable job) {
+                removeCallbacks(job);
+            }
+        };
+        for (Macro macro : list) {
+            ControlElement element = new ControlElement(this);
+            element.setText(macro.name);
+            element.setScale(Macro.SIZES[macro.size]);
+            element.setMacro(new MacroRunner(macro, clock, (binding, down, value) -> {
+                if (profile != null && xServer != null) handleInputEvent(binding, down, Macro.isStick(binding) ? value : 0);
+            }));
+            macros.add(element);
+        }
+        invalidate();
+    }
+
+    public void stopMacros() {
+        for (ControlElement element : macros) {
+            element.getMacro().stop();
+            element.setSelected(false);
+        }
+    }
+
+    /** While on, macro buttons are moved by the finger instead of being pressed. */
+    public void setArrangingMacros(boolean arrangingMacros) {
+        if (arrangingMacros) stopMacros();
+        this.arrangingMacros = arrangingMacros;
+        draggedMacro = null;
+        for (ControlElement element : macros) element.setSelected(arrangingMacros);
+        invalidate();
+    }
+
+    /** Hears every button press until it is set to null. */
+    public void setRecorder(Macro.Recorder recorder) {
+        if (recorder != null) stopMacros();
+        this.recorder = recorder;
+    }
+
+    private void placeMacros() {
+        int size = getWidth() * 31 + getHeight();
+        if (macrosPlacedFor == size) return;
+        macrosPlacedFor = size;
+        for (ControlElement element : macros) {
+            Macro macro = element.getMacro().getMacro();
+            element.setX((int)(Mathf.clamp(macro.x, 0.03f, 0.97f) * getWidth()));
+            element.setY((int)(Mathf.clamp(macro.y, 0.05f, 0.95f) * getHeight()));
+        }
+    }
+
+    private boolean arrangeMacros(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                draggedMacro = null;
+                for (ControlElement element : macros) if (element.containsPoint(event.getX(), event.getY())) draggedMacro = element;
+                if (draggedMacro != null) {
+                    offsetX = event.getX() - draggedMacro.getX();
+                    offsetY = event.getY() - draggedMacro.getY();
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (draggedMacro == null) break;
+                Macro macro = draggedMacro.getMacro().getMacro();
+                macro.x = Mathf.clamp((event.getX() - offsetX) / getWidth(), 0.03f, 0.97f);
+                macro.y = Mathf.clamp((event.getY() - offsetY) / getHeight(), 0.05f, 0.95f);
+                macrosPlacedFor = 0;
+                invalidate();
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                draggedMacro = null;
+                break;
+        }
+        return true;
     }
 
     public ButtonSkins getSkins() {
@@ -132,6 +227,10 @@ public class InputControlsView extends View {
             List<ControlElement> elements = profile.getElements();
             if (touchpadView != null && elements.isEmpty()) touchpadView.setPointerButtonRightEnabled(true);
             if (showTouchscreenControls) for (ControlElement element : elements) element.draw(canvas);
+            if (!editMode && !macros.isEmpty()) {
+                placeMacros();
+                for (ControlElement element : macros) element.draw(canvas);
+            }
         }
         skins.finishDrawing();
 
@@ -232,7 +331,11 @@ public class InputControlsView extends View {
             this.profile = profile;
             deselectAllElements();
         }
-        else this.profile = null;
+        else {
+            // Let go while there is still a gamepad to tell.
+            stopMacros();
+            this.profile = null;
+        }
     }
 
     public boolean isShowTouchscreenControls() {
@@ -388,6 +491,8 @@ public class InputControlsView extends View {
             }
         }
 
+        if (!editMode && arrangingMacros) return arrangeMacros(event);
+
         if (!editMode && profile != null) {
             int actionIndex = event.getActionIndex();
             int pointerId = event.getPointerId(actionIndex);
@@ -401,6 +506,8 @@ public class InputControlsView extends View {
                     float y = event.getY(actionIndex);
 
                     touchpadView.setPointerButtonLeftEnabled(true);
+                    for (ControlElement element : macros) if (!handled && element.handleTouchDown(pointerId, x, y)) handled = true;
+                    if (handled) break;
                     for (ControlElement element : profile.getElements()) {
                         if (element.handleTouchDown(pointerId, x, y)) handled = true;
                         if (element.getBindingAt(0) == Binding.MOUSE_LEFT_BUTTON && element.getLastBindingIndex() == 0) {
@@ -417,6 +524,7 @@ public class InputControlsView extends View {
                         int movePointerId = event.getPointerId(i);
 
                         handled = false;
+                        for (ControlElement element : macros) if (element.handleTouchMove(movePointerId, x, y)) handled = true;
                         for (ControlElement element : profile.getElements()) {
                             if (element.handleTouchMove(movePointerId, x, y)) handled = true;
                         }
@@ -429,6 +537,7 @@ public class InputControlsView extends View {
                 case MotionEvent.ACTION_CANCEL: {
                     float x = event.getX(actionIndex);
                     float y = event.getY(actionIndex);
+                    for (ControlElement element : macros) if (element.handleTouchUp(pointerId, x, y)) handled = true;
                     for (ControlElement element : profile.getElements()) if (element.handleTouchUp(pointerId, x, y)) handled = true;
                     if (!handled) touchpadView.onTouchEvent(event);
                     break;
@@ -470,6 +579,7 @@ public class InputControlsView extends View {
     }
 
     public void handleInputEvent(Binding binding, boolean isActionDown, float offset) {
+        if (recorder != null) recorder.hear(binding, isActionDown, offset, android.os.SystemClock.uptimeMillis());
         if (binding.isGamepad()) {
             WinHandler winHandler = xServer != null ? xServer.getWinHandler() : null;
             GamepadState state = profile.getGamepadState();

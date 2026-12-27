@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.concurrent.Executors;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
@@ -51,6 +52,7 @@ public class AppearanceFragment extends Fragment {
     private LinearLayout column;
     private FlowLayout wallpapers;
     private LinearLayout pointerArea;
+    private LinearLayout effectArea;
 
     @Nullable
     @Override
@@ -121,6 +123,46 @@ public class AppearanceFragment extends Fragment {
         pointerArea = DeckUi.column(activity);
         column.addView(pointerArea, DeckUi.fill(activity, 0));
         showPointers();
+        addTitle(R.string.deck_mouse, R.string.deck_mouse_hint, 24);
+        effectArea = DeckUi.column(activity);
+        column.addView(effectArea, DeckUi.fill(activity, 0));
+        showEffects();
+    }
+
+    private void showEffects() {
+        effectArea.removeAllViews();
+        if (!OwnEffects.exist(activity)) {
+            effectArea.addView(DeckUi.text(activity, activity.getString(R.string.deck_mouse_none), 14, DeckUi.TEXT, false), DeckUi.fill(activity, 10));
+            return;
+        }
+        EffectsPad pad = new EffectsPad(activity);
+        LinearLayout.LayoutParams params = DeckUi.fill(activity, 10);
+        params.height = DeckUi.dp(activity, 170);
+        effectArea.addView(pad, params);
+        SharedPreferences preferences = OwnEffects.preferences(activity);
+        String[] onOff = GyroSection.strings(activity, R.string.deck_off, R.string.deck_on);
+        addChoice(R.string.deck_mouse_trail, onOff, preferences.getBoolean(OwnEffects.TRAIL, true) ? 1 : 0, (index) -> {
+            preferences.edit().putBoolean(OwnEffects.TRAIL, index == 1).apply();
+            pad.reload();
+        });
+        addChoice(R.string.deck_mouse_clicks, onOff, preferences.getBoolean(OwnEffects.CLICKS, true) ? 1 : 0, (index) -> {
+            preferences.edit().putBoolean(OwnEffects.CLICKS, index == 1).apply();
+            pad.reload();
+        });
+        addChoice(R.string.deck_mouse_which, GyroSection.strings(activity, R.string.deck_mouse_arrow, R.string.deck_mouse_every), preferences.getBoolean(OwnEffects.EVERY, false) ? 1 : 0, (index) -> preferences.edit().putBoolean(OwnEffects.EVERY, index == 1).apply());
+        addChoice(R.string.deck_mouse_amount, GyroSection.strings(activity, R.string.deck_mouse_few, R.string.deck_size_normal, R.string.deck_mouse_many), preferences.getInt(OwnEffects.AMOUNT, 1), (index) -> {
+            preferences.edit().putInt(OwnEffects.AMOUNT, index).apply();
+            pad.reload();
+        });
+        addChoice(R.string.deck_mouse_size, GyroSection.strings(activity, R.string.deck_size_small, R.string.deck_size_normal, R.string.deck_size_big), preferences.getInt(OwnEffects.BIG, 1), (index) -> {
+            preferences.edit().putInt(OwnEffects.BIG, index).apply();
+            pad.reload();
+        });
+    }
+
+    private void addChoice(int titleResId, String[] names, int selected, Callback<Integer> onSelect) {
+        effectArea.addView(DeckUi.text(activity, activity.getString(titleResId), 14, DeckUi.TEXT, false), DeckUi.fill(activity, 14));
+        effectArea.addView(DeckUi.chips(activity, names, selected, onSelect), DeckUi.fill(activity, 6));
     }
 
     private void showPointers() {
@@ -149,7 +191,10 @@ public class AppearanceFragment extends Fragment {
 
     private void pickPointers() {
         pick((uris) -> {
+            boolean before = OwnEffects.exist(activity);
+            long stamp = OwnEffects.changed(activity);
             int count = OwnPointers.add(activity, uris);
+            if (OwnEffects.exist(activity) && (!before || OwnEffects.changed(activity) != stamp)) return activity.getString(R.string.deck_mouse_added, count);
             return count == 0 ? activity.getString(R.string.deck_pointer_unknown) : activity.getString(R.string.deck_pointer_added, count);
         });
     }
@@ -185,6 +230,7 @@ public class AppearanceFragment extends Fragment {
                         if (!isAdded()) return;
                         if (OwnPointers.exist(activity)) PointerShapes.setStyle(activity, PointerShapes.OWN);
                         showPointers();
+                        showEffects();
                         AppUtils.showToast(activity, text);
                     });
                 });

@@ -30,6 +30,10 @@ public class QuickPanel {
         void setButtonSkin(int skin);
         void chooseTrainer(Runnable onChosen);
         void onPanelClosed();
+        void macrosChanged();
+        void recordMacro(Macro.Recorder recorder);
+        /** The new places are kept when it is turned off. */
+        void arrangeMacros(boolean on);
     }
 
     private static final int[] FPS = {30, 40, 45, 60, 90, 120, 0};
@@ -47,6 +51,11 @@ public class QuickPanel {
     private TextView measureView;
     private String measureText;
     private boolean trainerStarted;
+    private static final int LONGEST_RECORDING = 30;
+    private Macro.Recorder recorder;
+    private boolean arranging;
+    private int recordedSeconds;
+    private final Runnable recordTick = this::recordTick;
 
     public QuickPanel(FrameLayout root, Shortcut shortcut, com.winlator.xserver.XServer xServer, PerfMeter meter, GyroController gyro, Host host) {
         this.context = root.getContext();
@@ -99,7 +108,10 @@ public class QuickPanel {
     }
 
     public void setVisible(boolean visible) {
-        if (!visible) close();
+        if (!visible) {
+            cancelMacroWork();
+            close();
+        }
         handle.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (!visible) {
             gyroButton.setVisibility(View.GONE);
@@ -113,6 +125,14 @@ public class QuickPanel {
     }
 
     public void toggle() {
+        if (recorder != null) {
+            finishRecording();
+            return;
+        }
+        if (arranging) {
+            finishArranging();
+            return;
+        }
         if (isOpen()) close();
         else open();
     }
@@ -123,6 +143,63 @@ public class QuickPanel {
         panel = null;
         measureView = null;
         host.onPanelClosed();
+    }
+
+    /** The round button shows what it will end now. */
+    private void showWork(String text, int color) {
+        handle.setText(text != null ? text : "⚡");
+        handle.setTextColor(text != null ? 0xffffffff : DeckUi.NEON);
+        handle.setTextSize(text != null ? 14 : 17);
+        handle.setAlpha(text != null ? 1 : 0.55f);
+        handle.setBackground(text != null ? DeckUi.box(context, color, 0xffffffff, 22, 1.5f) : DeckUi.pressable(context, DeckUi.box(context, 0xb3000000, 0x99a566ff, 22, 1.5f), DeckUi.box(context, 0xe6000000, DeckUi.NEON, 22, 2), 22));
+    }
+
+    private void startRecording() {
+        close();
+        recorder = new Macro.Recorder();
+        recordedSeconds = 0;
+        host.recordMacro(recorder);
+        AppUtils.showToast(context, R.string.deck_macro_recording);
+        recordTick();
+    }
+
+    private void recordTick() {
+        if (recorder == null) return;
+        if (recordedSeconds >= LONGEST_RECORDING) {
+            finishRecording();
+            return;
+        }
+        showWork("■ "+recordedSeconds++, 0xffd02840);
+        handle.postDelayed(recordTick, 1000);
+    }
+
+    private void finishRecording() {
+        java.util.ArrayList<Macro.Step> steps = recorder.finish(android.os.SystemClock.uptimeMillis());
+        cancelMacroWork();
+        if (steps.isEmpty()) AppUtils.showToast(context, R.string.deck_macro_nothing);
+        else MacroSection.edit(context, shortcut, -1, steps, host::macrosChanged);
+    }
+
+    private void startArranging() {
+        close();
+        arranging = true;
+        host.arrangeMacros(true);
+        showWork("✓", 0xff1f9d4d);
+        AppUtils.showToast(context, R.string.deck_macro_arranging);
+    }
+
+    private void finishArranging() {
+        cancelMacroWork();
+        AppUtils.showToast(context, R.string.deck_macro_arranged);
+    }
+
+    private void cancelMacroWork() {
+        handle.removeCallbacks(recordTick);
+        if (recorder != null) host.recordMacro(null);
+        if (arranging) host.arrangeMacros(false);
+        if (recorder != null || arranging) showWork(null, 0);
+        recorder = null;
+        arranging = false;
     }
 
     private void put(String key, String value) {
@@ -150,6 +227,17 @@ public class QuickPanel {
 
         addFrames(column);
         addTrainer(column);
+        section(column, R.string.deck_macros, R.string.deck_macros_hint, MacroSection.build(context, shortcut, new MacroSection.Live() {
+            @Override
+            public void record() {
+                startRecording();
+            }
+
+            @Override
+            public void arrange() {
+                startArranging();
+            }
+        }, host::macrosChanged));
 
         section(column, R.string.deck_skin, 0, DeckUi.chips(context, ButtonSkins.names(context), ButtonSkins.getChoice(context), (index) -> {
             ButtonSkins.setChoice(context, index);

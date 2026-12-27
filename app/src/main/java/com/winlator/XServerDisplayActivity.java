@@ -74,6 +74,9 @@ import com.winlator.deck.PointerShapes;
 import com.winlator.deck.AddressFix;
 import com.winlator.deck.DirectX;
 import com.winlator.deck.GameFixes;
+import com.winlator.deck.Macro;
+import com.winlator.deck.MacroSection;
+import com.winlator.deck.OwnEffects;
 import com.winlator.deck.QuickPanel;
 import com.winlator.deck.SessionLog;
 import com.winlator.deck.ShaderLibraries;
@@ -159,6 +162,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private GyroController gyroController;
     private PerfMeter perfMeter;
     private QuickPanel quickPanel;
+    private ArrayList<Macro> macros = new ArrayList<>();
     private boolean uiTest = false;
     /** The game started before a trainer was chosen, see AddressFix. */
     private boolean trainerNeedsRestart = false;
@@ -372,6 +376,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     @Override
     public void onPause() {
         if (gyroController != null) gyroController.stop();
+        if (inputControlsView != null) inputControlsView.stopMacros();
         ForegroundService.onPauseSession(this);
         super.onPause();
         if (environment != null && !isInPictureInPictureMode()) {
@@ -680,6 +685,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         renderer.setCursorColor(PointerShapes.color(PointerShapes.getStyle(this), preferences.getInt("cursor_color", 0xffffff)));
         renderer.setPointerShapes(PointerShapes.load(this));
         renderer.setCursorScale(preferences.getFloat("cursor_scale", 1.0f));
+        renderer.setMouseEffects(OwnEffects.load(this, renderer.getCursorScale()));
         renderer.setForceWindowsFullscreen(shortcut != null && shortcut.getExtra("forceFullscreen", "0").equals("1"));
 
         if (shortcut != null && shortcut.getExtra("stretch").equals("1")) renderer.toggleFullscreen();
@@ -799,12 +805,29 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
 
             @Override
+            public void macrosChanged() {
+                inputControlsView.setMacros(macros = MacroSection.load(shortcut));
+            }
+
+            @Override
+            public void recordMacro(Macro.Recorder recorder) {
+                inputControlsView.setRecorder(recorder);
+            }
+
+            @Override
+            public void arrangeMacros(boolean on) {
+                inputControlsView.setArrangingMacros(on);
+                if (!on) MacroSection.save(shortcut, macros);
+            }
+
+            @Override
             public void onPanelClosed() {
                 View inputView = inputControlsView.getVisibility() == View.VISIBLE ? inputControlsView : touchpadView;
                 inputView.requestFocus();
             }
         });
 
+        inputControlsView.setMacros(macros = MacroSection.load(shortcut));
         applyRefreshRate(launchLimit);
         String sharpen = shortcut.getExtra("sharpen", "0");
         if (sharpen.equals("1") || sharpen.equals("2")) renderer.effectComposer.addEffect(new SharpenEffect(screenInfo, sharpen.equals("1") ? 0.35f : 0.9f));

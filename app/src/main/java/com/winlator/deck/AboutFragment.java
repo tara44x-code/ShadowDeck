@@ -37,6 +37,8 @@ public class AboutFragment extends Fragment {
         {R.string.deck_new_fps, R.string.deck_new_fps_text, 0xffa566ff},
         {R.string.deck_new_directx, R.string.deck_new_directx_text, 0xffb48cff},
         {R.string.deck_new_buttons, R.string.deck_new_buttons_text, 0xffff9a3c},
+        {R.string.deck_macros, R.string.deck_new_macros_text, 0xffff7ab8},
+        {R.string.deck_mouse, R.string.deck_new_mouse_text, 0xffb58cff},
         {R.string.deck_new_effect, R.string.deck_new_effect_text, 0xff5cf2c8},
         {R.string.deck_new_looks, R.string.deck_new_looks_text, 0xffffd84a},
         {R.string.deck_new_saves, R.string.deck_new_saves_text, 0xffff86cf},

@@ -19,6 +19,7 @@ import androidx.core.graphics.ColorUtils;
 import com.winlator.core.Bitmask;
 import com.winlator.core.CubicBezierInterpolator;
 import com.winlator.deck.ButtonSkins;
+import com.winlator.deck.MacroRunner;
 import com.winlator.deck.SkinPainter;
 import com.winlator.math.Mathf;
 import com.winlator.widget.InputControlsView;
@@ -105,9 +106,19 @@ public class ControlElement {
     private Object touchTime;
     private Path[] paths;
     private int skin = ButtonSkins.SAME_AS_ALL;
+    private MacroRunner macro;
 
     public ControlElement(InputControlsView inputControlsView) {
         this.inputControlsView = inputControlsView;
+    }
+
+    /** Such a button plays a macro instead of its own bindings. */
+    public void setMacro(MacroRunner macro) {
+        this.macro = macro;
+    }
+
+    public MacroRunner getMacro() {
+        return macro;
     }
 
     private void reset() {
@@ -950,6 +961,13 @@ public class ControlElement {
     public boolean handleTouchDown(int pointerId, float x, float y) {
         if (currentPointerId == -1 && containsPoint(x, y)) {
             currentPointerId = pointerId;
+            if (macro != null) {
+                macro.press();
+                propertyFlags.set(FLAG_PRESSED);
+                propertyFlags.set(FLAG_SELECTED, macro.getMacro().mode == com.winlator.deck.Macro.HOLD && macro.isRunning());
+                inputControlsView.invalidate();
+                return true;
+            }
             if (type == Type.BUTTON) {
                 if (isKeepButtonPressedAfterMinTime()) touchTime = System.currentTimeMillis();
                 if (!propertyFlags.isSet(FLAG_TOGGLE_SWITCH) || !propertyFlags.isSet(FLAG_SELECTED)) inputControlsView.handleInputEvent(bindings, true);
@@ -997,6 +1015,7 @@ public class ControlElement {
     }
 
     public boolean handleTouchMove(int pointerId, float x, float y) {
+        if (macro != null) return pointerId == currentPointerId;
         if (pointerId == currentPointerId && (type == Type.D_PAD || type == Type.STICK || type == Type.TRACKPAD)) {
             float deltaX, deltaY;
             Rect boundingBox = getBoundingBox();
@@ -1114,7 +1133,12 @@ public class ControlElement {
 
     public boolean handleTouchUp(int pointerId, float x, float y) {
         if (pointerId == currentPointerId) {
-            if (type == Type.BUTTON) {
+            if (macro != null) {
+                macro.release();
+                propertyFlags.unset(FLAG_PRESSED);
+                inputControlsView.invalidate();
+            }
+            else if (type == Type.BUTTON) {
                 boolean selected = propertyFlags.isSet(FLAG_SELECTED);
                 if (isKeepButtonPressedAfterMinTime() && touchTime != null) {
                     selected = (System.currentTimeMillis() - (long)touchTime) > BUTTON_MIN_TIME_TO_KEEP_PRESSED;

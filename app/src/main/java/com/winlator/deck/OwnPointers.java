@@ -25,7 +25,7 @@ import java.util.zip.ZipInputStream;
 
 /** The user's own pointers. One file per shape under files/pointers; shapes without one come from the built-in set. */
 public abstract class OwnPointers {
-    private static final int LARGEST_SIDE = 96, LARGEST_FILE = 8 << 20, MOST_FILES = 200;
+    private static final int LARGEST_SIDE = 96, LARGEST_FILE = 8 << 20, MOST_FILES = 500;
 
     /** Thrown for packs that cannot be opened here (RAR, 7z). */
     static class UnknownArchive extends IOException {}
@@ -71,12 +71,15 @@ public abstract class OwnPointers {
             else if (data.length > 4 && (data[0] == 'R' && data[1] == 'a' && data[2] == 'r' || data[0] == '7' && data[1] == 'z')) throw new UnknownArchive();
             else files.put(name(context, uri), data);
         }
+        // The pictures of the effects are no pointers.
+        for (String used : OwnEffects.add(context, files)) files.remove(used);
         HashMap<String, Integer> known = new HashMap<>();
         for (Map.Entry<String, byte[]> entry : files.entrySet()) if (entry.getKey().toLowerCase(Locale.ENGLISH).endsWith(".inf")) known.putAll(PointerFiles.readInf(entry.getValue()));
 
         HashMap<Integer, List<PointerFiles.Picture>> found = new HashMap<>();
         List<PointerFiles.Picture> unnamed = null;
         for (Map.Entry<String, byte[]> entry : files.entrySet()) {
+            if (entry.getKey().toLowerCase(Locale.ENGLISH).endsWith(".ahk")) continue;
             List<PointerFiles.Picture> pictures = decode(PointerFiles.read(entry.getValue()));
             if (pictures.isEmpty()) continue;
             Integer shape = known.get(PointerFiles.baseName(entry.getKey()));
@@ -172,7 +175,7 @@ public abstract class OwnPointers {
             ZipEntry entry;
             while ((entry = zip.getNextEntry()) != null && files.size() < MOST_FILES) {
                 String name = entry.getName().toLowerCase(Locale.ENGLISH);
-                if (!entry.isDirectory() && !name.contains("__macosx") && name.matches("(?s).*\\.(cur|ani|png|ico|inf)")) files.put(entry.getName(), read(zip, LARGEST_FILE));
+                if (!entry.isDirectory() && !name.contains("__macosx") && name.matches("(?s).*\\.(cur|ani|png|ico|inf|ahk)")) files.put(entry.getName(), read(zip, LARGEST_FILE));
             }
         }
         catch (IllegalArgumentException e) {

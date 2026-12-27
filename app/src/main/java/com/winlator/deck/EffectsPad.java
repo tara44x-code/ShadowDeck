@@ -51,8 +51,6 @@ class EffectsPad extends View {
         float x = event.getX(), y = event.getY(), density = getResources().getDisplayMetrics().density;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                // The page must not scroll away under the finger.
-                getParent().requestDisallowInterceptTouchEvent(true);
                 startX = x;
                 startY = y;
                 moved = false;
@@ -60,7 +58,11 @@ class EffectsPad extends View {
                 effects.move(x, y, true, now);
                 break;
             case MotionEvent.ACTION_MOVE:
-                moved |= Math.hypot(x - startX, y - startY) > 10 * density;
+                if (!moved && Math.hypot(x - startX, y - startY) > 6 * density) {
+                    moved = true;
+                    // Going sideways it draws, and the page stays; going up or down the page scrolls as everywhere.
+                    if (Math.abs(x - startX) > Math.abs(y - startY)) getParent().requestDisallowInterceptTouchEvent(true);
+                }
                 for (int i = 0; i < event.getHistorySize(); i++) effects.move(event.getHistoricalX(i), event.getHistoricalY(i), true, now);
                 effects.move(x, y, true, now);
                 break;

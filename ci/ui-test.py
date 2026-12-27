@@ -170,7 +170,7 @@ pointers = sh('shell', f'ls /data/data/{PKG}/files/pointers').decode().split(); 
 if pointers != ['0.pointer', '3.pointer']: raise SystemExit('The own pointers were not taken')
 effects = sh('shell', f'ls /data/data/{PKG}/files/pointer-effects').decode().split(); print('effects', effects)
 if len(effects) != 11: raise SystemExit('The mouse effects were not taken')
-scroll_to('Size of the effects'); time.sleep(1); b = wait('Move your finger here, then tap'); middle = (b[1] + b[3]) // 2
+scroll_to('Trail behind the pointer'); time.sleep(1); b = wait('Move your finger here, then tap'); middle = (b[1] + b[3]) // 2
 sh('shell', 'input', 'swipe', str(b[0] + 80), str(middle - 30), str(b[2] - 200), str(middle + 30), '700'); sh('shell', 'input', 'tap', str(b[2] - 140), str(middle)); shot('79-effects-pad'); no_crash('mouse effects')
 sh('shell', 'am', 'force-stop', PKG)
 def overlay(tag):

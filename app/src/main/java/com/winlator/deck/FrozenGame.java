@@ -22,10 +22,15 @@ import java.net.URISyntaxException;
 public abstract class FrozenGame {
     private static final long PENDING_LIFE = 30000;
     private static XServerDisplayActivity game;
-    private static String path, name;
+    private static String key, name;
 
     private static SharedPreferences memory(Context context) {
         return context.getSharedPreferences("session", Context.MODE_PRIVATE);
+    }
+
+    /** Android knows the app's own folder under two names, so the path alone does not tell. */
+    private static String key(Shortcut shortcut) {
+        return shortcut.container.id+"/"+shortcut.file.getName();
     }
 
     public static File picture(Context context) {
@@ -35,9 +40,9 @@ public abstract class FrozenGame {
     /** The library comes to the front; the game's own screen then stops everything it runs. */
     public static void freeze(XServerDisplayActivity activity, Shortcut shortcut) {
         game = activity;
-        path = shortcut.file.getPath();
+        key = key(shortcut);
         name = shortcut.name;
-        memory(activity).edit().putString("frozen", path).commit();
+        memory(activity).edit().putString("frozen", key).commit();
         ForegroundService.keepFrozen(activity);
         Intent intent = new Intent(activity, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
@@ -49,12 +54,12 @@ public abstract class FrozenGame {
     }
 
     public static boolean is(Shortcut shortcut) {
-        return game != null && shortcut.file.getPath().equals(path);
+        return game != null && key(shortcut).equals(key);
     }
 
     /** The game was frozen, but its moment did not survive. */
     public static boolean isLost(Context context, Shortcut shortcut) {
-        return game == null && shortcut.file.getPath().equals(memory(context).getString("frozen", ""));
+        return game == null && key(shortcut).equals(memory(context).getString("frozen", ""));
     }
 
     public static void forget(Context context) {

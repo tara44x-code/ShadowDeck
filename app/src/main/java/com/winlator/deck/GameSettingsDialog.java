@@ -45,6 +45,7 @@ public class GameSettingsDialog extends DeckDialog {
         gyro();
         trainer();
         cover();
+        saves();
         troubleshooting();
         manage();
 
@@ -273,13 +274,24 @@ public class GameSettingsDialog extends DeckDialog {
         activity.startActivityForResult(intent, MainActivity.OPEN_FILE_REQUEST_CODE);
     }
 
+    private void saves() {
+        String[] ask = {context.getString(R.string.deck_ask_on), context.getString(R.string.deck_ask_off)};
+        section(R.string.deck_ask, R.string.deck_ask_hint, DeckUi.chips(context, ask, shortcut.getExtra("askStart").equals("0") ? 1 : 0, (index) -> put("askStart", index == 1 ? "0" : null)));
+        String[] freeze = {context.getString(R.string.deck_freeze_on), context.getString(R.string.deck_off)};
+        section(R.string.deck_freeze, R.string.deck_freeze_setting_hint, DeckUi.chips(context, freeze, shortcut.getExtra("freeze").equals("0") ? 1 : 0, (index) -> put("freeze", index == 1 ? "0" : null)));
+    }
+
     private void troubleshooting() {
-        String[] presets = {context.getString(R.string.deck_box64_fast), context.getString(R.string.deck_box64_middle), context.getString(R.string.deck_box64_stable)};
-        String[] ids = {Box64Preset.PERFORMANCE, Box64Preset.INTERMEDIATE, Box64Preset.STABILITY};
-        String current = GameFixes.box64Preset(shortcut);
+        String[] presets = {context.getString(R.string.deck_box64_auto), context.getString(R.string.deck_box64_fast), context.getString(R.string.deck_box64_middle), context.getString(R.string.deck_box64_stable)};
+        String[] ids = {"", Box64Preset.PERFORMANCE, Box64Preset.INTERMEDIATE, Box64Preset.STABILITY};
+        String current = shortcut.getExtra("box64Preset");
         int selected = -1;
         for (int i = 0; i < ids.length; i++) if (ids[i].equals(current)) selected = i;
-        section(R.string.deck_compat, R.string.deck_compat_hint, DeckUi.chips(context, presets, selected, (index) -> put("box64Preset", ids[index])));
+        section(R.string.deck_compat, R.string.deck_compat_hint, DeckUi.chips(context, presets, selected, (index) -> {
+            // Choosing anew also forgets what an earlier error changed.
+            shortcut.putExtra("box64Auto", null);
+            put("box64Preset", index == 0 ? null : ids[index]);
+        }));
 
         String[] log = {context.getString(R.string.deck_off), context.getString(R.string.deck_log_on)};
         section(R.string.deck_log, R.string.deck_log_hint, DeckUi.chips(context, log, shortcut.getExtra("recordLog").equals("1") ? 1 : 0, (index) -> put("recordLog", index == 1 ? "1" : null)));

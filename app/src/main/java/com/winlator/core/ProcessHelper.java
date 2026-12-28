@@ -340,9 +340,8 @@ public abstract class ProcessHelper {
                     result.add(pstat);
                 }
             }
-            catch (Exception e) {
-                return Collections.emptyList();
-            }
+            // A process that ended meanwhile must not keep the others from being stopped.
+            catch (Exception e) {}
         }
 
         return result;

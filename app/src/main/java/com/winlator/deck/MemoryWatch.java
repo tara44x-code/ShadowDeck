@@ -25,7 +25,7 @@ class MemoryWatch extends Thread {
     MemoryWatch(Context context, String gamePath, Callback<String> log) {
         super("MemoryWatch");
         this.context = context.getApplicationContext();
-        program = FileUtils.getName(gamePath).toLowerCase(Locale.ENGLISH);
+        program = program(gamePath);
         this.log = log;
         setDaemon(true);
         setPriority(MIN_PRIORITY);
@@ -40,7 +40,7 @@ class MemoryWatch extends Thread {
         try {
             while (!isInterrupted()) {
                 sleep(INTERVAL);
-                File process = findGame();
+                File process = findGame(program);
                 long seconds = (System.currentTimeMillis() - start) / 1000;
                 manager.getMemoryInfo(info);
                 String free = (info.availMem >> 20)+" MB free"+(info.lowMemory ? " (LOW)" : "");
@@ -57,8 +57,12 @@ class MemoryWatch extends Thread {
         catch (InterruptedException e) {}
     }
 
+    static String program(String gamePath) {
+        return FileUtils.getName(gamePath.replace('\\', '/')).toLowerCase(Locale.ENGLISH);
+    }
+
     /** Several helpers carry the game's name on their command line; the game is the one using the memory. */
-    private File findGame() {
+    static File findGame(String program) {
         File[] all = new File("/proc").listFiles((dir, name) -> Character.isDigit(name.charAt(0)));
         File best = null;
         long most = 0;

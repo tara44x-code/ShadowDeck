@@ -80,6 +80,18 @@ public class ForegroundService extends Service {
         updateForegroundState(ctx);
     }
 
+    /** A frozen game is lost as soon as Android closes the app, so this holds with the protection switched off too. */
+    public static void keepFrozen(Context ctx) {
+        prefs = PreferenceManager.getDefaultSharedPreferences(ctx.getApplicationContext());
+        sessionActive.set(true);
+        updateForegroundState(ctx);
+    }
+
+    /** The game runs again. */
+    public static void releaseFrozen(Context ctx) {
+        if (prefs == null || !prefs.getBoolean("enable_background_protection", false)) stopSession(ctx);
+    }
+
     public static void onPauseSession(Context ctx) {
         if (ctx == null) return;
         if (!sessionActive.get()) {

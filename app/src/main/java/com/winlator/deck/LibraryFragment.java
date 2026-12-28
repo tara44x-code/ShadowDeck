@@ -237,9 +237,9 @@ public class LibraryFragment extends Fragment {
         empty.setGravity(Gravity.CENTER_HORIZONTAL);
         int padding = DeckUi.dp(activity, 24);
         empty.setPadding(padding, padding, padding, padding);
-        ImageView logo = new ImageView(activity);
-        logo.setImageResource(R.drawable.deck_logo);
-        empty.addView(logo, new LinearLayout.LayoutParams(DeckUi.dp(activity, 260), DeckUi.dp(activity, 176)));
+        // Lower where the screen is, so that the button below stays in reach.
+        int height = Math.max(150, Math.min(300, activity.getResources().getConfiguration().screenHeightDp - 330));
+        empty.addView(new LivingPadView(activity, null), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, DeckUi.dp(activity, height)));
         TextView title = DeckUi.text(activity, activity.getString(R.string.deck_empty_title), 21, DeckUi.TEXT, true);
         title.setGravity(Gravity.CENTER);
         empty.addView(title, DeckUi.fill(activity, 16));
@@ -326,11 +326,22 @@ public class LibraryFragment extends Fragment {
             AppUtils.showToast(activity, R.string.deck_exe_missing);
             return;
         }
+        // From disk: the last session may have left a note.
+        Shortcut fresh = new Shortcut(game.container, game.file);
+        if (PlayDialog.isNeeded(activity, fresh)) new PlayDialog(activity, fresh, () -> start(fresh)).show();
+        else start(fresh);
+    }
+
+    private void start(Shortcut game) {
         Intent intent = new Intent(activity, XServerDisplayActivity.class);
         intent.putExtra("container_id", game.container.id);
         intent.putExtra("shortcut_path", game.file.getPath());
         memory().edit().putLong("played "+game.file.getPath(), System.currentTimeMillis()).apply();
-        activity.startActivity(intent);
+        if (FrozenGame.is(game)) {
+            FrozenGame.stop();
+            FrozenGame.finish(activity, intent);
+        }
+        else FrozenGame.launch(activity, intent);
     }
 
     private boolean isSelected(Shortcut game) {
@@ -351,6 +362,8 @@ public class LibraryFragment extends Fragment {
     }
 
     private void showSettings(Shortcut game) {
+        // The running game holds these settings and would write its own over them.
+        if (FrozenGame.is(game) && FrozenGame.blocks(activity)) return;
         // Reload from disk: the editor or another dialog may have changed the file.
         Shortcut fresh = new Shortcut(game.container, game.file);
         GameSettingsDialog dialog = new GameSettingsDialog(activity, fresh, () -> play(fresh), this::refresh);
@@ -391,13 +404,15 @@ public class LibraryFragment extends Fragment {
             boolean on = isSelected(game);
             int fps = GameStore.getFpsLimit(game);
             String size = game.getExtra("screenSize", game.container.getScreenSize()).replace("x", "×");
-            if (on) detail.setText(R.string.deck_tap_again);
+            boolean frozen = FrozenGame.is(game);
+            if (frozen) detail.setText(R.string.deck_frozen_card);
+            else if (on) detail.setText(R.string.deck_tap_again);
             else {
                 SpannableString line = new SpannableString("#  "+size+(fps > 0 ? " · "+fps+" FPS" : ""));
                 line.setSpan(new ImageSpan(screenIcon, ImageSpan.ALIGN_BASELINE), 0, 1, 0);
                 detail.setText(line);
             }
-            detail.setTextDirection(on ? View.TEXT_DIRECTION_FIRST_STRONG : View.TEXT_DIRECTION_LTR);
+            detail.setTextDirection(on || frozen ? View.TEXT_DIRECTION_FIRST_STRONG : View.TEXT_DIRECTION_LTR);
             frame.show(on ? effect : FramePainter.NONE);
             // Above its neighbours, so that they do not cut the flames.
             itemView.setTranslationZ(on ? DeckUi.dp(activity, 4) : 0);

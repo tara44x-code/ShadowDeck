@@ -221,6 +221,8 @@ public abstract class GameStore {
         File link = new File(parent, shortcut.name+".lnk");
         if (!shortcut.file.renameTo(target)) return false;
         if (link.isFile()) link.renameTo(new File(parent, cleanName(name)+".lnk"));
+        File saves = savesFolder(shortcut.name);
+        if (saves.isDirectory()) saves.renameTo(savesFolder(name));
         return true;
     }
 
@@ -278,13 +280,18 @@ public abstract class GameStore {
 
     public static void resetSettings(Context context, Shortcut shortcut) {
         for (String key : new String[]{"execArgs", "graphicsDriver", "graphicsDriverConfig", "dxwrapper", "dxwrapperConfig", "audioDriver",
-                "audioDriverConfig", "wincomponents", "envVars", "box64Preset", "dinputMapperType", "stretch", "recordLog", "keepTouchControls",
+                "audioDriverConfig", "wincomponents", "envVars", "box64Preset", "box64Auto", "videos", "crashNote", "askStart", "freeze", "dinputMapperType", "stretch", "recordLog", "keepTouchControls",
                 "gyroMode", "gyroTarget", "gyroAimButton", "gyroSensX", "gyroSensY", "gyroSmooth", "gyroDeadZone", "gyroInvertX", "gyroInvertY", "trainerAuto", "directx", "tombRaiderDx"}) shortcut.putExtra(key, null);
         applyMode(context, shortcut, Mode.BALANCED);
         shortcut.putExtra("controlsProfile", VIRTUAL_GAMEPAD_PROFILE);
         shortcut.putExtra("forceFullscreen", "1");
         shortcut.putExtra("hudMode", String.valueOf(FrameRating.Mode.SIMPLE.ordinal()));
         shortcut.saveData();
+    }
+
+    /** The last saves of one game, see SaveKeeper. */
+    public static File savesFolder(String name) {
+        return new File(userDir("Saves/Auto"), cleanName(name));
     }
 
     public static File userDir(String name) {

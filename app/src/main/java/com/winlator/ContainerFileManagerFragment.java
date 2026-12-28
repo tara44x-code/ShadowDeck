@@ -381,7 +381,7 @@ public class ContainerFileManagerFragment extends BaseFileManagerFragment<FileIn
                 Intent intent = new Intent(activity, XServerDisplayActivity.class);
                 intent.putExtra("container_id", container.id);
                 intent.putExtra("exec_path", file.path);
-                activity.startActivity(intent);
+                com.winlator.deck.FrozenGame.launch(activity, intent);
             }
             else {
                 folderStack.push(file);

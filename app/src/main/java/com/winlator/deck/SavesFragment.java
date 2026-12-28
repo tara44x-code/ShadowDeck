@@ -138,6 +138,7 @@ public class SavesFragment extends Fragment {
     }
 
     private void restore(File file) {
+        if (FrozenGame.blocks(activity)) return;
         ContainerManager manager = new ContainerManager(activity);
         GameStore.withContainer(activity, manager, (container) -> {
             if (container == null) {

@@ -183,7 +183,7 @@ public class ContainersFragment extends Fragment {
             Activity activity = getActivity();
             Intent intent = new Intent(activity, XServerDisplayActivity.class);
             intent.putExtra("container_id", container.id);
-            activity.startActivity(intent);
+            com.winlator.deck.FrozenGame.launch(activity, intent);
         }
     }
 }

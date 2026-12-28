@@ -2,13 +2,17 @@ package com.winlator.deck;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import com.winlator.xserver.extensions.PresentExtension;
 
 import org.junit.Test;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -533,5 +537,92 @@ public class DeckTest {
         assertEquals(up, macro.recorded.get(3).binding);
         assertEquals(0, macro.recorded.get(3).value, 0);
         assertEquals(-1, Macro.pressed(up), 0);
+    }
+
+    private static void put(File file, String text, long time) throws Exception {
+        file.getParentFile().mkdirs();
+        java.nio.file.Files.write(file.toPath(), text.getBytes());
+        file.setLastModified(time);
+    }
+
+    private static String get(File file) throws Exception {
+        return new String(java.nio.file.Files.readAllBytes(file.toPath()));
+    }
+
+    @Test
+    public void savesOfOneGameAreKeptAndRestored() throws Exception {
+        File root = java.nio.file.Files.createTempDirectory("keeper").toFile();
+        File drive = new File(root, "drive_c"), game = new File(root, "Game"), store = new File(root, "store");
+        File save = new File(drive, "users/xuser/Documents/Mine/slot 1.sav"), other = new File(drive, "users/xuser/Documents/Other/slot.sav");
+        File beside = new File(game, "SaveData/a.bin"), program = new File(game, "data.bin"), settings = new File(drive, "users/xuser/Documents/Mine/config.ini");
+        long t = 1700000000000L;
+        put(save, "one", t); put(other, "other", t); put(program, "big", t); put(beside, "b1", t);
+
+        SaveKeeper keeper = new SaveKeeper(drive, game, store);
+        keeper.start();
+        assertFalse(keeper.poll());
+        assertNull(keeper.pack(null, t));
+        put(settings, "volume=3", t + 1000);
+        assertFalse(keeper.poll());
+        put(program, "changed", t + 2000);
+        assertFalse(keeper.poll());
+        put(save, "two", t + 3000); put(beside, "b2", t + 3000);
+        assertTrue(keeper.poll());
+        assertFalse(keeper.poll());
+        File first = keeper.pack(new byte[]{1, 2, 3}, t + 3000);
+        assertArrayEquals(new byte[]{1, 2, 3}, SaveKeeper.picture(first));
+        assertNull(keeper.pack(null, t + 5000));
+
+        // Another day: one more file is written, the old one still belongs to it.
+        keeper = new SaveKeeper(drive, game, store);
+        keeper.start();
+        File second = new File(drive, "users/xuser/Documents/Mine/slot 2.sav");
+        put(second, "three", t + 90000);
+        assertTrue(keeper.poll());
+        assertNotNull(keeper.pack(null, t + 90000));
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(SaveKeeper.list(store).get(0))) {
+            assertNotNull(zip.getEntry("users/xuser/Documents/Mine/slot 1.sav"));
+            assertNotNull(zip.getEntry("game/SaveData/a.bin"));
+            assertNull(zip.getEntry("users/xuser/Documents/Other/slot.sav"));
+            assertNull(zip.getEntry("game/data.bin"));
+        }
+
+        put(save, "ruined", t + 95000); put(other, "other later", t + 95000);
+        assertEquals(3, new SaveKeeper(drive, game, store).restore(first));
+        assertEquals("two", get(save));
+        assertEquals("b2", get(beside));
+        assertEquals("three", get(second));
+        assertEquals("other later", get(other));
+        assertEquals("changed", get(program));
+        // The way back.
+        new SaveKeeper(drive, game, store).restore(SaveKeeper.before(store));
+        assertEquals("ruined", get(save));
+
+        // Only the last ones stay; a file that changes all the time is no save.
+        for (int i = 0; i < 9; i++) {
+            put(save, "n"+i, t + 200000 + i * 10000);
+            assertEquals(i < 4, keeper.poll());
+            keeper.pack(null, t + 200000 + i * 10000);
+        }
+        assertEquals(SaveKeeper.KEPT, SaveKeeper.list(store).size());
+        for (File file : store.listFiles()) assertTrue(file.getName(), file.getName().endsWith(".zip"));
+    }
+
+    @Test
+    public void damagedOrForeignArchivesRestoreNothingOutside() throws Exception {
+        File root = java.nio.file.Files.createTempDirectory("keeper").toFile(), store = new File(root, "store"), zip = new File(store, "2024-01-01-000000.zip");
+        store.mkdirs();
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip))) {
+            for (String name : new String[]{"../evil.sav", "game/../../evil.sav", "windows/system32/x.dll", "game/engine.bin"}) {
+                out.putNextEntry(new java.util.zip.ZipEntry(name));
+                out.write(1);
+            }
+        }
+        try {
+            new SaveKeeper(new File(root, "c"), new File(root, "g"), store).restore(zip);
+            fail();
+        }
+        catch (java.io.IOException e) {}
+        assertEquals(1, root.listFiles().length);
     }
 }

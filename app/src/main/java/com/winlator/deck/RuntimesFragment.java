@@ -165,7 +165,7 @@ public class RuntimesFragment extends Fragment {
             intent.putExtra("container_id", container.id);
             intent.putExtra("exec_path", file.getAbsolutePath());
             intent.putExtra("return_to_runtimes", true);
-            activity.startActivity(intent);
+            FrozenGame.launch(activity, intent);
         });
     }
 }

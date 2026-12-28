@@ -21,7 +21,7 @@ import android.view.View;
 
 import com.winlator.R;
 
-/** The controller in the side menu: floats, its lights breathe and change colour, and a bright band runs over them. */
+/** The controller of the empty library and the side menu: its lights breathe, a bright band runs over them, and three guests make trouble around it. */
 public class LivingPadView extends View {
     private static final int FRAME_MS = 33, SPARKS = 18;
     /** Middle and radius of the light rings on both sticks, as parts of the picture. */
@@ -34,6 +34,8 @@ public class LivingPadView extends View {
     private final RectF place = new RectF(), circle = new RectF();
     private final float[] hsv = new float[3];
     private final Runnable nextFrame = this::invalidate;
+    private final PadScene scene = new PadScene();
+    private long sceneStart;
 
     public LivingPadView(Context context, AttributeSet attributes) {
         super(context, attributes);
@@ -71,8 +73,11 @@ public class LivingPadView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float seconds = (SystemClock.uptimeMillis() % 3600000) / 1000f, density = getResources().getDisplayMetrics().density;
-        float width = Math.min(getWidth() * 0.80f, (getHeight() - getPaddingTop()) * 0.86f * body.getWidth() / body.getHeight()), height = width * body.getHeight() / body.getWidth();
-        float middleX = getWidth() * 0.5f, middleY = (getHeight() + getPaddingTop()) * 0.5f + (float)Math.sin(seconds * 1.5f) * 4 * density;
+        if (sceneStart == 0) sceneStart = SystemClock.uptimeMillis();
+        float time = (SystemClock.uptimeMillis() - sceneStart) % (long)(PadScene.LOOP * 1000) / 1000f, tall = PadScene.ABOVE + PadScene.HIGH + PadScene.BELOW;
+        float unit = Math.min(getWidth() / (PadScene.WIDE + PadScene.SIDE * 2), (getHeight() - getPaddingTop() - 8 * density) / tall);
+        float width = PadScene.WIDE * unit, height = PadScene.HIGH * unit;
+        float middleX = getWidth() * 0.5f, middleY = (getHeight() + getPaddingTop()) * 0.5f + (PadScene.ABOVE - PadScene.BELOW) * 0.5f * unit + (float)Math.sin(seconds * 1.5f) * 4 * density + PadScene.jolt(time) * unit;
         float breath = 0.5f + 0.5f * (float)Math.sin(seconds * 2.3f);
         int colour = colour(seconds, 0.72f);
 
@@ -86,8 +91,13 @@ public class LivingPadView extends View {
         drawSparks(canvas, middleX, middleY, width, height, seconds, density, colour);
 
         canvas.save();
-        canvas.rotate((float)Math.sin(seconds * 1.1f) * 2.2f, middleX, middleY);
+        canvas.rotate((float)Math.sin(seconds * 1.1f) * 1.6f + PadScene.tilt(time), middleX, middleY);
         place.set(middleX - width / 2, middleY - height / 2, middleX + width / 2, middleY + height / 2);
+        canvas.save();
+        canvas.translate(place.left, place.top);
+        canvas.scale(unit, unit);
+        scene.drawBehind(canvas, time);
+        canvas.restore();
         canvas.drawBitmap(body, null, place, picture);
         light.setColorFilter(tint(colour, 0.95f + 0.35f * breath));
         canvas.drawBitmap(lights, null, place, light);
@@ -118,6 +128,9 @@ public class LivingPadView extends View {
                 canvas.drawArc(circle, start + 180, 13, false, ring);
             }
         }
+        canvas.translate(place.left, place.top);
+        canvas.scale(unit, unit);
+        scene.drawBefore(canvas, time);
         canvas.restore();
 
         removeCallbacks(nextFrame);
@@ -143,6 +156,8 @@ public class LivingPadView extends View {
     @Override
     public void onVisibilityAggregated(boolean visible) {
         super.onVisibilityAggregated(visible);
+        // The scene is told from its beginning each time.
+        sceneStart = 0;
         if (visible) invalidate();
         else removeCallbacks(nextFrame);
     }

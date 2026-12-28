@@ -243,7 +243,7 @@ public class ShortcutsFragment extends BaseFileManagerFragment<Shortcut> {
                 Intent intent = new Intent(activity, XServerDisplayActivity.class);
                 intent.putExtra("container_id", shortcut.container.id);
                 intent.putExtra("shortcut_path", shortcut.file.getPath());
-                activity.startActivity(intent);
+                com.winlator.deck.FrozenGame.launch(activity, intent);
             }
         }
     }

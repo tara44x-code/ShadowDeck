@@ -32,6 +32,7 @@ import com.winlator.core.AppUtils;
 import com.winlator.core.Callback;
 import com.winlator.core.LocaleHelper;
 import com.winlator.core.PreloaderDialog;
+import com.winlator.deck.FrozenGame;
 import com.winlator.deck.AboutFragment;
 import com.winlator.deck.AppearanceFragment;
 import com.winlator.deck.LibraryFragment;
@@ -99,6 +100,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             if (!requestAppPermissions()) RootFSInstaller.installIfNeeded(this);
 
             if (savedInstanceState == null) Updater.checkOnStart(this);
+            // Chosen while another game had to be closed first.
+            Intent next = savedInstanceState == null ? FrozenGame.takeNext(this) : null;
+            if (next != null) startActivity(next);
 
             int containerId = intent.getIntExtra("container_id", 0);
             String startPath = intent.getStringExtra("start_path");
@@ -161,7 +165,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 if (fileManagerFragment.onBackPressed()) return;
             }
             else if (currentFragment instanceof LibraryFragment) {
-                finish();
+                // Closing this screen would bring the frozen game up instead.
+                if (FrozenGame.any()) moveTaskToBack(true);
+                else finish();
                 return;
             }
         }
@@ -239,6 +245,13 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         FragmentManager fragmentManager = getSupportFragmentManager();
         if (fragmentManager.getBackStackEntryCount() > 0) {
             fragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+        }
+
+        // These change files that a frozen game still has open.
+        int id = item.getItemId();
+        if ((id == R.id.menu_item_runtimes || id == R.id.menu_item_containers || id == R.id.menu_item_appearance || id == R.id.menu_item_settings) && FrozenGame.blocks(this)) {
+            drawerLayout.closeDrawer(GravityCompat.START);
+            return false;
         }
 
         switch (item.getItemId()) {

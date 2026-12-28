@@ -182,7 +182,8 @@ public class ShortcutSettingsDialog extends ContentDialog {
             shortcut.putExtra("envVars", !envVars.isEmpty() ? envVars : null);
 
             String box64Preset = Box64PresetManager.getSpinnerSelectedId(sBox64Preset);
-            shortcut.putExtra("box64Preset", !box64Preset.equals(shortcut.container.getBox64Preset()) ? box64Preset : null);
+            // Left alone it stays automatic.
+            if (!box64Preset.equals(GameFixes.box64Preset(shortcut))) shortcut.putExtra("box64Preset", box64Preset);
 
             ArrayList<ControlsProfile> profiles = inputControlsManager.getProfiles(true);
             int controlsProfile = sControlsProfile.getSelectedItemPosition() > 0 ? profiles.get(sControlsProfile.getSelectedItemPosition()-1).id : 0;

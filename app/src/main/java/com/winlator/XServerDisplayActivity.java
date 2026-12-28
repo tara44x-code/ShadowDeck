@@ -73,7 +73,10 @@ import com.winlator.deck.PerfMeter;
 import com.winlator.deck.PointerShapes;
 import com.winlator.deck.AddressFix;
 import com.winlator.deck.DirectX;
+import com.winlator.deck.FrozenGame;
 import com.winlator.deck.GameFixes;
+import com.winlator.deck.GameSession;
+import com.winlator.deck.LeaveDialog;
 import com.winlator.deck.Macro;
 import com.winlator.deck.MacroSection;
 import com.winlator.deck.OwnEffects;
@@ -122,6 +125,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class XServerDisplayActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
     private XServerView xServerView;
@@ -164,6 +168,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private QuickPanel quickPanel;
     private ArrayList<Macro> macros = new ArrayList<>();
     private boolean uiTest = false;
+    private GameSession gameSession;
+    private final AtomicBoolean closing = new AtomicBoolean();
     /** The game started before a trainer was chosen, see AddressFix. */
     private boolean trainerNeedsRestart = false;
     private boolean trainerSynced = false;
@@ -315,6 +321,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         });
 
         setupUI();
+        if (shortcut != null) {
+            gameSession = new GameSession(shortcut, xServerView);
+            ProcessHelper.addDebugCallback(gameSession);
+            gameSession.start();
+        }
 
         Executors.newSingleThreadExecutor().execute(() -> {
             if (!isGenerateWineprefix()) {
@@ -322,6 +333,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 extractGraphicsDriverFiles();
                 changeWineAudioDriver();
             }
+            if (shortcut != null) GameFixes.lookForVideos(shortcut);
             setupXEnvironment();
         });
     }
@@ -370,6 +382,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             environment.onResume();
         }
         if (gyroController != null) gyroController.start();
+        if (FrozenGame.any()) {
+            FrozenGame.forget(this);
+            if (gameSession != null) gameSession.setPaused(false);
+            ForegroundService.releaseFrozen(this);
+        }
         ForegroundService.onResumeSession(this);
     }
 
@@ -401,6 +418,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (trainerSynced) TrainerStore.saveReport(shortcut);
         winHandler.stop();
         if (environment != null) environment.stopEnvironmentComponents();
+        if (gameSession != null) gameSession.interrupt();
+        FrozenGame.onDestroyed(this);
         ForegroundService.stopSession(this);
         super.onDestroy();
     }
@@ -483,7 +502,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 showTouchpadHelpDialog();
                 break;
             case R.id.menu_item_exit:
-                exit();
+                drawerLayout.closeDrawers();
+                if (gameSession == null || environment == null || shortcut.getExtra("freeze").equals("0")) exit();
+                else new LeaveDialog(this, shortcut.name, gameSession.getLastSave(), this::freeze, this::exit).show();
                 break;
         }
         return true;
@@ -504,7 +525,46 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         return preferences;
     }
 
+    private void freeze() {
+        if (closing.get()) return;
+        GameSession.grab(xServerView, (picture) -> {
+            if (picture != null) FileUtils.write(FrozenGame.picture(this), picture);
+            else FrozenGame.picture(this).delete();
+            new Thread(() -> {
+                gameSession.flush();
+                gameSession.setPaused(true);
+            }).start();
+            FrozenGame.freeze(this, shortcut);
+        });
+    }
+
+    /** The programs are about to be ended from outside, which must not start the app anew yet. */
+    public void holdExit() {
+        closing.set(true);
+    }
+
+    /** From the menu, or because the game ended by itself. */
     private void exit() {
+        if (!closing.compareAndSet(false, true)) return;
+        if (gameSession == null) {
+            leave();
+            return;
+        }
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) new PreloaderDialog(this).show(R.string.deck_leaving);
+        });
+        Thread last = new Thread(gameSession::finish);
+        last.start();
+        new Thread(() -> {
+            try {
+                last.join(10000);
+            }
+            catch (InterruptedException e) {}
+            runOnUiThread(this::leave);
+        }).start();
+    }
+
+    public void leave() {
         if (sessionLog != null) sessionLog.close();
         if (trainerSynced) TrainerStore.saveReport(shortcut);
         winHandler.stop();

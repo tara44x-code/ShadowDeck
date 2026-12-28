@@ -108,8 +108,8 @@ public class GameSettingsDialog extends DeckDialog {
     }
 
     private void picture() {
-        String[] shapes = {context.getString(R.string.deck_keep_shape), context.getString(R.string.deck_stretch)};
-        section(R.string.deck_fullscreen, R.string.deck_fullscreen_hint, DeckUi.chips(context, shapes, shortcut.getExtra("stretch").equals("1") ? 1 : 0, (index) -> put("stretch", index == 1 ? "1" : null)));
+        String[] shapes = {context.getString(R.string.deck_keep_shape), context.getString(R.string.deck_stretch), context.getString(R.string.deck_stretch_wide)};
+        section(R.string.deck_fullscreen, R.string.deck_fullscreen_hint, DeckUi.chips(context, shapes, GameFixes.shape(shortcut), (index) -> put("stretch", String.valueOf(index))));
 
         String[] sharpen = {context.getString(R.string.deck_off), context.getString(R.string.deck_sharpen_light), context.getString(R.string.deck_sharpen_strong)};
         String level = shortcut.getExtra("sharpen", "0");

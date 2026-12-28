@@ -21,6 +21,8 @@ import java.util.Locale;
 public class QuickPanel {
     /** What the running game lets the panel do. */
     public interface Host {
+        void showSlots();
+
         void setFrameLimit(int fps);
         void setSharpness(int level);
         void setHud(int mode);
@@ -225,6 +227,10 @@ public class QuickPanel {
         if (!DeckUi.isArabic(context)) header.addView(closeButton, closeParams);
         column.addView(header);
 
+        column.addView(DeckUi.button(context, "💾  "+context.getString(R.string.deck_slots_save), true, () -> {
+            close();
+            host.showSlots();
+        }), DeckUi.fill(context, 12));
         addFrames(column);
         addTrainer(column);
         section(column, R.string.deck_macros, R.string.deck_macros_hint, MacroSection.build(context, shortcut, new MacroSection.Live() {

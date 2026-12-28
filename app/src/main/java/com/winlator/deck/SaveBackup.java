@@ -23,7 +23,7 @@ import java.util.zip.ZipOutputStream;
  * everything there is taken except what Windows itself or a cache leaves behind.
  */
 public abstract class SaveBackup {
-    static final String[] PLACES = {"users/xuser/Documents", "users/xuser/Saved Games", "users/xuser/AppData/Roaming", "users/xuser/AppData/Local", "users/xuser/AppData/LocalLow", "users/Public/Documents", "ProgramData"};
+    static final String[] PLACES = {"users/xuser/Documents", "users/xuser/Saved Games", "users/xuser/AppData/Roaming", "users/xuser/AppData/Local", "users/xuser/AppData/LocalLow", "users/Public/Documents", "ProgramData", "Program Files (x86)/Steam/userdata", "Program Files/Steam/userdata"};
     static final HashSet<String> SKIPPED_FOLDERS = new HashSet<>(Arrays.asList(
         "temp", "tmp", "microsoft", "wine", "cache", "caches", "shadercache", "shader cache", "shaders", "d3dscache", "dxvk", "gpucache", "code cache", "package cache", "inetcache", "inetcookies", "crashdumps", "crashes", "crash reports", "logs"));
     private static final String[] SKIPPED_FILES = {".dxvk-cache", ".log", ".dmp", ".mdmp", ".tmp", ".exe", ".dll", ".msi", ".lnk"};

@@ -1,25 +1,101 @@
 package com.winlator.deck;
 
-import android.content.Context;
+import android.app.Activity;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import com.winlator.R;
+import com.winlator.contentdialog.ContentDialog;
+import com.winlator.core.AppUtils;
+import com.winlator.widget.XServerView;
 
-/** Asked when leaving a game: freeze it or close it, and whether it has saved. */
+import java.io.File;
+import java.io.IOException;
+
+/** Inside a game: fill one of the five places, and when leaving also freeze or close the game. */
 public class LeaveDialog extends DeckDialog {
-    public LeaveDialog(Context context, String name, long lastSave, Runnable freeze, Runnable close) {
-        super(context, name);
-        long minutes = (System.currentTimeMillis() - lastSave) / 60000;
-        String saved = lastSave == 0 ? context.getString(R.string.deck_leave_not_saved)
-            : minutes < 1 ? context.getString(R.string.deck_leave_saved_now) : context.getString(R.string.deck_leave_saved, (int)minutes);
-        body.addView(DeckUi.text(context, saved, 15, lastSave == 0 ? DeckUi.DANGER : DeckUi.GOOD, true), DeckUi.fill(context, 6));
-        body.addView(DeckUi.button(context, "❄  "+context.getString(R.string.deck_freeze), true, () -> {
-            dismiss();
-            freeze.run();
-        }), DeckUi.fill(context, 14));
-        body.addView(DeckUi.text(context, context.getString(R.string.deck_freeze_hint), 13, DeckUi.TEXT_DIM, false), DeckUi.fill(context, 6));
-        body.addView(DeckUi.button(context, context.getString(R.string.deck_close_game), false, () -> {
+    private final Activity activity;
+    private final GameSession session;
+    private final XServerView view;
+    private final File store;
+    private final TextView state;
+    private final FrameLayout slots;
+    private boolean busy;
+
+    /** Without freeze and close it only saves. */
+    public LeaveDialog(Activity activity, String name, GameSession session, XServerView view, Runnable freeze, Runnable close) {
+        super(activity, name);
+        this.activity = activity;
+        this.session = session;
+        this.view = view;
+        store = GameStore.savesFolder(name);
+        state = DeckUi.text(activity, activity.getString(R.string.deck_slots_looking), 15, DeckUi.TEXT_DIM, true);
+        body.addView(state, DeckUi.fill(activity, 6));
+        slots = new FrameLayout(activity);
+        section(R.string.deck_slots_save, R.string.deck_slots_save_hint, slots);
+        showSlots();
+
+        if (freeze != null) {
+            body.addView(DeckUi.button(activity, "❄  "+activity.getString(R.string.deck_freeze), false, () -> {
+                if (busy) return;
+                dismiss();
+                freeze.run();
+            }), DeckUi.fill(activity, 16));
+            body.addView(DeckUi.text(activity, activity.getString(R.string.deck_freeze_hint), 13, DeckUi.TEXT_DIM, false), DeckUi.fill(activity, 6));
+        }
+        if (close != null) body.addView(DeckUi.button(activity, activity.getString(R.string.deck_close_game), true, () -> {
+            if (busy) return;
             dismiss();
             close.run();
-        }), DeckUi.fill(context, 14));
+        }), DeckUi.fill(activity, 14));
+        showState();
+    }
+
+    private void showState() {
+        new Thread(() -> {
+            long lastSave = session.findLastSave(), minutes = Math.max(0, System.currentTimeMillis() - lastSave) / 60000;
+            activity.runOnUiThread(() -> {
+                state.setText(lastSave == 0 ? activity.getString(R.string.deck_leave_not_saved)
+                    : minutes < 1 ? activity.getString(R.string.deck_leave_saved_now) : activity.getString(R.string.deck_leave_saved, (int)minutes));
+                state.setTextColor(lastSave == 0 ? DeckUi.DANGER : DeckUi.GOOD);
+            });
+        }).start();
+    }
+
+    private void showSlots() {
+        slots.removeAllViews();
+        slots.addView(SlotRow.build(activity, store, false, (number, file) -> {
+            if (busy) return;
+            if (file.isFile()) ContentDialog.confirm(activity, R.string.deck_slot_replace, () -> save(number));
+            else save(number);
+        }));
+    }
+
+    private void save(int number) {
+        if (busy) return;
+        busy = true;
+        state.setText(R.string.deck_slot_saving);
+        state.setTextColor(DeckUi.TEXT);
+        GameSession.grab(view, (picture) -> new Thread(() -> {
+            int result = R.string.deck_slot_saved;
+            try {
+                if (session.findLastSave() == 0) result = R.string.deck_slot_saved_old;
+                session.save(number, picture);
+            }
+            catch (SaveKeeper.NoSaves e) {
+                result = R.string.deck_slot_nothing;
+            }
+            catch (IOException | RuntimeException e) {
+                result = R.string.deck_slot_failed;
+            }
+            int message = result;
+            activity.runOnUiThread(() -> {
+                busy = false;
+                AppUtils.showToast(activity, message);
+                if (!isShowing()) return;
+                showSlots();
+                showState();
+            });
+        }).start());
     }
 }

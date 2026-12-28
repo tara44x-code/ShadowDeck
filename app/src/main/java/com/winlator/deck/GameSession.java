@@ -5,7 +5,6 @@ import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
-import android.util.Log;
 import android.view.PixelCopy;
 
 import com.winlator.container.Shortcut;
@@ -18,24 +17,18 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.util.Locale;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
-/**
- * Runs beside one game: keeps its last saves, each with a picture of the moment it was written, and notices when the
- * game ended by an error.
- */
+/** Runs beside one game: knows which files are its saves, and notices when the game ended by an error. */
 public class GameSession extends Thread implements Callback<String> {
-    private static final int INTERVAL = 4000, SPACING = 180000, SHORTEST_GAME = 60000, WIDTH = 480;
+    private static final int INTERVAL = 4000, SHORTEST_GAME = 60000, WIDTH = 480;
     private final Shortcut shortcut;
     private final XServerView view;
     private final SaveKeeper keeper;
     private final Object lock = new Object();
     private volatile boolean paused, ended;
-    private boolean ready, pending, crashNoted;
-    private byte[] picture;
-    private long lastPack, gameSeen;
-    private volatile long lastSave, fault;
+    private boolean crashNoted;
+    private long gameSeen;
+    private volatile long fault;
 
     public GameSession(Shortcut shortcut, XServerView view) {
         super("GameSession");
@@ -64,53 +57,22 @@ public class GameSession extends Thread implements Callback<String> {
     public void run() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
         try {
-            long start = System.currentTimeMillis(), wait;
             synchronized (lock) {
                 keeper.start();
-                ready = true;
-                // A slow card must not be read all the time.
-                wait = Math.max(INTERVAL, (System.currentTimeMillis() - start) * 20);
             }
             while (!ended) {
-                sleep(wait);
-                if (paused || ended) continue;
-                synchronized (lock) {
-                    look();
-                    if (pending && System.currentTimeMillis() - lastPack >= SPACING && !changedNow) pack();
-                }
+                sleep(INTERVAL);
+                if (!paused && !ended) watch();
             }
         }
         catch (InterruptedException e) {}
     }
 
-    private boolean changedNow;
-
-    private void look() {
-        changedNow = keeper.poll();
-        long now = System.currentTimeMillis();
-        if (changedNow) {
-            pending = true;
-            lastSave = now;
-            byte[] taken = grabAndWait();
-            if (taken != null) picture = taken;
-        }
-        if (fault > 0 || gameSeen == 0) {
-            boolean runs = MemoryWatch.findGame(MemoryWatch.program(shortcut.path)) != null;
-            if (runs && gameSeen == 0) gameSeen = now;
-            if (!runs) noteCrash();
-        }
-    }
-
-    private void pack() {
-        try {
-            File zip = keeper.pack(picture, lastSave);
-            Log.i("ShadowDeck", "Saves kept: "+zip);
-        }
-        catch (IOException e) {
-            Log.w("ShadowDeck", "Saves not kept", e);
-        }
-        pending = false;
-        lastPack = System.currentTimeMillis();
+    private synchronized void watch() {
+        if (fault == 0 && gameSeen > 0) return;
+        boolean runs = MemoryWatch.findGame(MemoryWatch.program(shortcut.path)) != null;
+        if (runs && gameSeen == 0) gameSeen = System.currentTimeMillis();
+        if (!runs) noteCrash();
     }
 
     /** Wine writes this line for any program, so the game itself must be gone too. */
@@ -126,44 +88,32 @@ public class GameSession extends Thread implements Callback<String> {
         GameFixes.onCrash(shortcut);
     }
 
-    /** Zero when the game saved nothing since it started. */
-    public long getLastSave() {
-        return lastSave;
+    /** Zero when the game saved nothing since it started. Reads the save folders, so not for the main thread. */
+    public long findLastSave() {
+        synchronized (lock) {
+            keeper.look();
+            return keeper.getLastSave();
+        }
+    }
+
+    /** Fills one of the five places with the saves as they are now. */
+    public void save(int number, byte[] picture) throws IOException {
+        synchronized (lock) {
+            keeper.save(number, picture, System.currentTimeMillis());
+        }
     }
 
     public void setPaused(boolean paused) {
         this.paused = paused;
     }
 
-    /** Keeps what was saved last. May take a moment. */
-    public void flush() {
-        synchronized (lock) {
-            if (!ready) return;
-            if (!paused) look();
-            if (pending) pack();
-        }
-    }
-
     public void finish() {
         ended = true;
-        flush();
+        watch();
         interrupt();
-    }
-
-    private byte[] grabAndWait() {
-        CountDownLatch done = new CountDownLatch(1);
-        byte[][] result = new byte[1][];
-        grab(view, (bytes) -> {
-            result[0] = bytes;
-            done.countDown();
-        });
-        try {
-            done.await(1500, TimeUnit.MILLISECONDS);
+        synchronized (lock) {
+            keeper.look();
         }
-        catch (InterruptedException e) {
-            currentThread().interrupt();
-        }
-        return result[0];
     }
 
     /** A small picture of the game, taken by the graphics chip without slowing the game. Null when there is none. */

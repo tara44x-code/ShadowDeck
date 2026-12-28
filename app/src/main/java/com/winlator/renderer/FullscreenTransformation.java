@@ -23,6 +23,12 @@ public class FullscreenTransformation {
         this.height = targetHeight;
     }
 
+    public void fill(ScreenInfo screenInfo) {
+        x = y = 0;
+        width = screenInfo.width;
+        height = screenInfo.height;
+    }
+
     public short[] transformPointerCoords(short x, short y) {
         short[] localPoint = window.rootPointToLocal(x, y, true);
         float scaleX = (float)window.getWidth() / this.width;

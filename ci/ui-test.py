@@ -352,34 +352,36 @@ macros = __import__('json').loads(entry.split('macros=')[1].split('\n')[0]); pri
 if len(macros) != 2 or macros[0]['keys'] != 'GAMEPAD_BUTTON_X GAMEPAD_BUTTON_Y' or not macros[1]['steps'].startswith('GAMEPAD_BUTTON_X,100,0 GAMEPAD_BUTTON_X,0,') or abs(macros[0]['x'] - .5) > .04: raise SystemExit('Macros were not saved as made')
 for need in ('framerate=45', 'sharpen=2', 'gyroMode=3'):
     if need not in entry: raise SystemExit(need + ' was not saved')
-# Saves while playing: a picture of the moment, one state per save, and back to an earlier one.
-kept = lambda: sorted(x for x in sh('shell', "ls '/sdcard/Download/ShadowDeck/Saves/Auto/Darksiders II Deathinitive Edition'", check=False).decode().split() if x.endswith('.zip') and 'before' not in x)
+# Five places filled by hand: nothing without a save, a picture, replacing after a question, and back after the app was closed.
+AUTO = '/sdcard/Download/ShadowDeck/Saves/Auto/Darksiders II Deathinitive Edition'
 def save(text):
     sh('shell', f'echo {text} > "{user}/Documents/My Games/Test/slot 1.sav"'); sh('shell', f'chown $(stat -c %u:%g {user}) "{user}/Documents/My Games/Test/slot 1.sav"')
-def leave(tag):
+def held(n):
+    if sh('shell', f'ls "{AUTO}/slot-{n}.zip"', check=False).decode().strip()[-4:] != '.zip': return None
+    sh('pull', f'{AUTO}/slot-{n}.zip', 'kept.zip'); z = zipfile.ZipFile('kept.zip'); print(n, z.namelist())
+    picture = Image.open(io.BytesIO(z.read('picture.jpg'))); print('picture', picture.size); picture.convert('RGB').save('shots/90-kept-picture.png')
+    return z.read('users/xuser/Documents/My Games/Test/slot 1.sav').decode()
+def leave(tag, text):
     sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(1.5)
     for _ in range(4):
         if find('Exit'): break
         sh('shell', 'input', 'swipe', '200', '700', '200', '300', '400'); time.sleep(1)
-    tap('Exit'); wait('Freeze the game', exact=False); shot(tag)
-print('kept before', kept()); had = len(kept())
-save('first-save')
-for _ in range(20):
-    if len(kept()) > had: break
-    time.sleep(2)
-print('kept', kept())
-if len(kept()) != had + 1: raise SystemExit('The save was not kept')
-sh('pull', '/sdcard/Download/ShadowDeck/Saves/Auto/Darksiders II Deathinitive Edition/' + kept()[-1], 'kept.zip')
-z = zipfile.ZipFile('kept.zip'); print(z.namelist()); picture = Image.open(io.BytesIO(z.read('picture.jpg'))); print('picture', picture.size); picture.convert('RGB').save('shots/90-kept-picture.png')
-if z.read('users/xuser/Documents/My Games/Test/slot 1.sav') != b'first-save\n': raise SystemExit('Wrong save was kept')
-save('second-save'); time.sleep(6)
-leave('91-leave'); wait('The game saved less than a minute ago')
+    tap('Exit'); wait('Save to a place'); wait(text, exact=False); time.sleep(1); shot(tag)
+save('first-save'); time.sleep(1)
+leave('91-leave', 'less than a minute ago'); tap('Place 1'); time.sleep(4); shot('91b-place-filled'); no_crash('save to a place')
+if held(1) != 'first-save\n': raise SystemExit('Place 1 does not hold the save')
+save('second-save'); time.sleep(1)
+tap('Place 2'); time.sleep(4)
+if held(2) != 'second-save\n' or held(1) != 'first-save\n': raise SystemExit('Place 2 is wrong')
+save('third-save'); time.sleep(1)
+tap('Place 2'); wait('Replace it', exact=False); shot('91c-replace'); tap('OK'); time.sleep(4)
+if held(2) != 'third-save\n': raise SystemExit('Place 2 was not replaced')
+print('files', sh('shell', f'ls "{AUTO}"').decode().split())
 tap('Freeze the game', exact=False); time.sleep(4); wait('Games: 1'); shot('92-frozen-library'); no_crash('freeze')
 if in_game(): raise SystemExit('The game did not leave the screen')
 service = sh('shell', f'dumpsys activity services {PKG} | grep -i isForeground', check=False).decode(); print(service)
 if 'isForeground=true' not in service: raise SystemExit('Nothing keeps the frozen game alive')
 pid = sh('shell', 'pidof', PKG).decode().strip()
-if len(kept()) != had + 2: raise SystemExit('Freezing did not keep the last save: ' + str(kept()))
 tap('Settings'); wait('is frozen', exact=False); shot('93-frozen-blocks'); tap('Close')
 menu('Game runtimes'); wait('is frozen', exact=False); tap('Close'); time.sleep(1)
 def play_card():
@@ -389,21 +391,22 @@ def play_card():
     shot('FAILED'); raise SystemExit('No question at the start')
 play_card(); time.sleep(1); shot('94-play-dialog'); no_crash('play dialog'); tap('Go on where I left', exact=False); time.sleep(4); shot('95-thawed'); no_crash('resume')
 if not in_game() or sh('shell', 'pidof', PKG).decode().strip() != pid: raise SystemExit('The frozen game did not come back')
-# Freeze again, close Android's view of it, and the note about the lost moment has to come.
-leave('96-leave-again'); tap('Freeze the game', exact=False); time.sleep(4); wait('Games: 1')
+# Freeze again and close the app: the moment is lost, the places are not.
+leave('96-leave-again', 'ago'); tap('Freeze the game', exact=False); time.sleep(4); wait('Games: 1')
 sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(3)
 if in_game(): raise SystemExit('Back brought the frozen game up')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
 play_card(); time.sleep(1); wait('The frozen moment is gone', exact=False); shot('97-lost')
-b = scroll_to('Save 2'); shot('98-saves'); tap('Save 2'); wait('OK'); shot('99-restore-question'); sh('logcat', '-c'); tap('OK'); time.sleep(6)
+opened = lambda: 'XServerDisplayActivity' in sh('logcat', '-d', '-s', 'ActivityTaskManager:I', check=False).decode()
+if find('Place 3'): tap('Place 3'); time.sleep(1); shot('98-empty-place'); no_crash('empty place')
+tap('Place 1'); wait('OK'); shot('99-restore-question'); sh('logcat', '-c'); tap('OK'); time.sleep(6)
 back = sh('shell', f'cat "{user}/Documents/My Games/Test/slot 1.sav"').decode(); print('restored', back)
 # The emulator cannot run the game itself, so it leaves again at once: what counts is that it was opened.
-opened = lambda: 'XServerDisplayActivity' in sh('logcat', '-d', '-s', 'ActivityTaskManager:I', check=False).decode()
 if back != 'first-save\n' or not opened(): raise SystemExit('The earlier save was not restored or the game not started')
 no_crash('restored save')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
 # Frozen once more: starting anew has to close it, start the app again and open the game by itself.
-overlay('9a'); leave('9a-leave'); wait('has not saved', exact=False); tap('Freeze the game', exact=False); time.sleep(4); wait('Games: 1'); pid = sh('shell', 'pidof', PKG).decode().strip()
+overlay('9a'); leave('9a-leave', 'it has not saved'); tap('Freeze the game', exact=False); time.sleep(4); wait('Games: 1'); pid = sh('shell', 'pidof', PKG).decode().strip()
 play_card(); sh('logcat', '-c'); tap('Close it and start again'); time.sleep(10); shot('9b-started-anew'); no_crash('start anew')
 if not opened() or sh('shell', 'pidof', PKG, check=False).decode().strip() == pid: raise SystemExit('The game was not started anew')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')

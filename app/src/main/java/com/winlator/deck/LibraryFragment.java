@@ -403,7 +403,7 @@ public class LibraryFragment extends Fragment {
         void showSelection(Shortcut game) {
             boolean on = isSelected(game);
             int fps = GameStore.getFpsLimit(game);
-            String size = game.getExtra("screenSize", game.container.getScreenSize()).replace("x", "×");
+            String size = GameFixes.screenSize(game).replace("x", "×");
             boolean frozen = FrozenGame.is(game);
             if (frozen) detail.setText(R.string.deck_frozen_card);
             else if (on) detail.setText(R.string.deck_tap_again);

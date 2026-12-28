@@ -550,62 +550,88 @@ public class DeckTest {
     }
 
     @Test
-    public void savesOfOneGameAreKeptAndRestored() throws Exception {
+    public void placesHoldOneGameOnlyAndComeBack() throws Exception {
         File root = java.nio.file.Files.createTempDirectory("keeper").toFile();
         File drive = new File(root, "drive_c"), game = new File(root, "Game"), store = new File(root, "store");
         File save = new File(drive, "users/xuser/Documents/Mine/slot 1.sav"), other = new File(drive, "users/xuser/Documents/Other/slot.sav");
-        File beside = new File(game, "SaveData/a.bin"), program = new File(game, "data.bin"), settings = new File(drive, "users/xuser/Documents/Mine/config.ini");
+        File beside = new File(game, "data/progress.bin"), program = new File(game, "engine.dll"), still = new File(game, "level.bin"), settings = new File(drive, "users/xuser/Documents/Mine/config.ini");
+        File steam = new File(drive, "users/Public/Documents/Steam/EMU/339340/remote/save0");
         long t = 1700000000000L;
-        put(save, "one", t); put(other, "other", t); put(program, "big", t); put(beside, "b1", t);
+        put(save, "one", t); put(other, "other", t); put(program, "p", t); put(still, "l", t); put(beside, "b1", t);
 
         SaveKeeper keeper = new SaveKeeper(drive, game, store);
         keeper.start();
-        assertFalse(keeper.poll());
-        assertNull(keeper.pack(null, t));
-        put(settings, "volume=3", t + 1000);
-        assertFalse(keeper.poll());
-        put(program, "changed", t + 2000);
-        assertFalse(keeper.poll());
-        put(save, "two", t + 3000); put(beside, "b2", t + 3000);
-        assertTrue(keeper.poll());
-        assertFalse(keeper.poll());
-        File first = keeper.pack(new byte[]{1, 2, 3}, t + 3000);
-        assertArrayEquals(new byte[]{1, 2, 3}, SaveKeeper.picture(first));
-        assertNull(keeper.pack(null, t + 5000));
+        put(settings, "volume=3", t + 1000); put(program, "p2", t + 1000);
+        keeper.look();
+        assertEquals(0, keeper.getLastSave());
+        // Settings alone are no progress.
+        try {
+            keeper.save(1, null, t);
+            fail();
+        }
+        catch (SaveKeeper.NoSaves e) {}
+        assertFalse(SaveKeeper.slot(store, 1).exists());
 
-        // Another day: one more file is written, the old one still belongs to it.
+        put(save, "two", t + 3000); put(beside, "b2", t + 3000);
+        keeper.save(1, new byte[]{1, 2, 3}, t + 3000);
+        assertEquals(t + 3000, keeper.getLastSave());
+        assertArrayEquals(new byte[]{1, 2, 3}, SaveKeeper.picture(SaveKeeper.slot(store, 1)));
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(SaveKeeper.slot(store, 1))) {
+            assertNotNull(zip.getEntry("users/xuser/Documents/Mine/slot 1.sav"));
+            assertNotNull(zip.getEntry("game/data/progress.bin"));
+            assertNull(zip.getEntry("users/xuser/Documents/Other/slot.sav"));
+            assertNull(zip.getEntry("game/level.bin"));
+            assertNull(zip.getEntry("game/engine.dll"));
+        }
+
+        // Another day: nothing new was written, the old progress is still known, also by the Steam number.
+        put(new File(game, "steam_appid.txt"), "339340\n", t); put(steam, "s", t);
         keeper = new SaveKeeper(drive, game, store);
         keeper.start();
-        File second = new File(drive, "users/xuser/Documents/Mine/slot 2.sav");
-        put(second, "three", t + 90000);
-        assertTrue(keeper.poll());
-        assertNotNull(keeper.pack(null, t + 90000));
-        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(SaveKeeper.list(store).get(0))) {
-            assertNotNull(zip.getEntry("users/xuser/Documents/Mine/slot 1.sav"));
-            assertNotNull(zip.getEntry("game/SaveData/a.bin"));
-            assertNull(zip.getEntry("users/xuser/Documents/Other/slot.sav"));
-            assertNull(zip.getEntry("game/data.bin"));
+        keeper.save(5, null, t + 90000);
+        assertEquals(0, keeper.getLastSave());
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(SaveKeeper.slot(store, 5))) {
+            assertNotNull(zip.getEntry("game/data/progress.bin"));
+            assertNotNull(zip.getEntry("users/Public/Documents/Steam/EMU/339340/remote/save0"));
         }
 
         put(save, "ruined", t + 95000); put(other, "other later", t + 95000);
-        assertEquals(3, new SaveKeeper(drive, game, store).restore(first));
+        assertEquals(3, new SaveKeeper(drive, game, store).restore(SaveKeeper.slot(store, 1)));
         assertEquals("two", get(save));
         assertEquals("b2", get(beside));
-        assertEquals("three", get(second));
         assertEquals("other later", get(other));
-        assertEquals("changed", get(program));
+        assertEquals("s", get(steam));
         // The way back.
         new SaveKeeper(drive, game, store).restore(SaveKeeper.before(store));
         assertEquals("ruined", get(save));
+        for (File file : store.listFiles()) assertFalse(file.getName(), file.getName().endsWith(".part") || file.getName().equals("new.zip"));
+    }
 
-        // Only the last ones stay; a file that changes all the time is no save.
-        for (int i = 0; i < 9; i++) {
-            put(save, "n"+i, t + 200000 + i * 10000);
-            assertEquals(i < 4, keeper.poll());
-            keeper.pack(null, t + 200000 + i * 10000);
-        }
-        assertEquals(SaveKeeper.KEPT, SaveKeeper.list(store).size());
-        for (File file : store.listFiles()) assertTrue(file.getName(), file.getName().endsWith(".zip"));
+    @Test
+    public void automaticBackupsMoveIntoThePlaces() throws Exception {
+        File store = java.nio.file.Files.createTempDirectory("keeper").toFile();
+        put(new File(store, "2026-12-28-120000.zip"), "old", 1); put(new File(store, "2026-12-28-130000.zip"), "new", 1);
+        SaveKeeper.adopt(store);
+        assertEquals("new", get(SaveKeeper.slot(store, 1)));
+        assertEquals("old", get(SaveKeeper.slot(store, 2)));
+        put(new File(store, "2026-12-28-140000.zip"), "later", 1);
+        SaveKeeper.adopt(store);
+        assertEquals("new", get(SaveKeeper.slot(store, 1)));
+    }
+
+    @Test
+    public void displaySettingsAreChangedInPlace() {
+        String text = "[CPU]\r\nJobThread=8\r\n[DISPLAY]\r\nResolution=640x480\r\nRefreshRate=59.94Hz\r\nFullScreen=OFF\r\nVSYNC=ON\r\n[GRAPHICS]\r\nResolution=9\r\n";
+        String done = "[CPU]\r\nJobThread=8\r\n[DISPLAY]\r\nResolution=1920x1080\r\nRefreshRate=60.00Hz\r\nFullScreen=ON\r\nVSYNC=ON\r\n[GRAPHICS]\r\nResolution=9\r\n";
+        assertEquals(done, GameFixes.displaySettings(text, 1920, 1080));
+        assertEquals(done, GameFixes.displaySettings(done, 1920, 1080));
+        assertEquals("[DISPLAY]\r\nResolution=1280x720\r\nRefreshRate=60.00Hz\r\nFullScreen=ON\r\n", GameFixes.displaySettings("", 1280, 720));
+        String added = GameFixes.displaySettings("[DISPLAY]\r\nVSYNC=ON\r\n", 1280, 720);
+        for (String line : new String[]{"[DISPLAY]", "Resolution=1280x720", "RefreshRate=60.00Hz", "FullScreen=ON", "VSYNC=ON"}) assertTrue(added, java.util.Arrays.asList(added.split("\r\n")).contains(line));
+        assertNull(GameFixes.displaySettings("[\0D\0", 1280, 720));
+        assertEquals("1920x1080", GameFixes.wideSize("1720x1080"));
+        assertEquals("1280x720", GameFixes.wideSize("1152x720"));
+        assertEquals("960x540", GameFixes.wideSize("864x540"));
     }
 
     @Test
@@ -613,7 +639,7 @@ public class DeckTest {
         File root = java.nio.file.Files.createTempDirectory("keeper").toFile(), store = new File(root, "store"), zip = new File(store, "2024-01-01-000000.zip");
         store.mkdirs();
         try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(zip))) {
-            for (String name : new String[]{"../evil.sav", "game/../../evil.sav", "windows/system32/x.dll", "game/engine.bin"}) {
+            for (String name : new String[]{"../evil.sav", "game/../../evil.sav", "windows/system32/x.dll", "game/engine.dll", "game/start.bat"}) {
                 out.putNextEntry(new java.util.zip.ZipEntry(name));
                 out.write(1);
             }

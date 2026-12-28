@@ -56,6 +56,7 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
     private final ArrayList<RenderableWindow> renderableWindows = new ArrayList<>();
     private boolean forceWindowsFullscreen;
     private boolean fullscreen = false;
+    private String filledProgram;
     private boolean toggleFullscreen = false;
     protected boolean viewportNeedsUpdate = true;
     private boolean cursorVisible = true;
@@ -341,6 +342,15 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
         quadVertices.disable();
     }
 
+    /** A window of this program is shown over the whole screen, however small it is. */
+    public void setFilledProgram(String filledProgram) {
+        this.filledProgram = filledProgram;
+    }
+
+    private boolean isFilled(Window window) {
+        return filledProgram != null && window.getClassName().toLowerCase(java.util.Locale.ROOT).contains(filledProgram);
+    }
+
     public void toggleFullscreen() {
         toggleFullscreen = true;
         xServerView.requestRender();
@@ -373,10 +383,11 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
                 FullscreenTransformation fullscreenTransformation = null;
 
                 boolean inBounds = width >= ScreenInfo.MIN_WIDTH && height >= ScreenInfo.MIN_HEIGHT && width < xServer.screenInfo.width && height < xServer.screenInfo.height;
-                if (window.getType() == Window.Type.NORMAL && inBounds && window.hasNoDecorations()) {
+                if (window.getType() == Window.Type.NORMAL && inBounds && (window.hasNoDecorations() || isFilled(window))) {
                     fullscreenTransformation = window.getFullscreenTransformation();
                     if (fullscreenTransformation == null) window.setFullscreenTransformation(fullscreenTransformation = new FullscreenTransformation(window));
                     fullscreenTransformation.update(xServer.screenInfo, window.getWidth(), window.getHeight());
+                    if (isFilled(window)) fullscreenTransformation.fill(xServer.screenInfo);
 
                     if (parent != xServer.windowManager.rootWindow && parent.getChildCount() == 1 && parent.hasDecoration(Decoration.BORDER) && parent.hasDecoration(Decoration.TITLE)) {
                         FullscreenTransformation parentFullscreenTransformation = parent.getFullscreenTransformation();

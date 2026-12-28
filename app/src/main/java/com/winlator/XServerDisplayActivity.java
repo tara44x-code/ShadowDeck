@@ -250,7 +250,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 dxwrapperConfig = shortcut.getExtra("dxwrapperConfig", container.getDXWrapperConfig());
                 graphicsDriverConfig = shortcut.getExtra("graphicsDriverConfig", container.getGraphicsDriverConfig());
                 audioDriverConfig = new KeyValueSet(shortcut.getExtra("audioDriverConfig", container.getAudioDriverConfig()));
-                screenInfo = resolveScreenInfo(shortcut.getExtra("screenSize", container.getScreenSize()));
+                screenInfo = resolveScreenInfo(GameFixes.screenSize(shortcut));
 
                 String dinputMapperType = shortcut.getExtra("dinputMapperType");
                 if (!dinputMapperType.isEmpty()) winHandler.gamepadHandler.setDInputMapperType(Byte.parseByte(dinputMapperType));
@@ -333,7 +333,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 extractGraphicsDriverFiles();
                 changeWineAudioDriver();
             }
-            if (shortcut != null) GameFixes.lookForVideos(shortcut);
+            if (shortcut != null) {
+                GameFixes.lookForVideos(shortcut);
+                String filled = GameFixes.fillScreen(shortcut, xServer.screenInfo.width, xServer.screenInfo.height);
+                if (filled != null && sessionLog != null) sessionLog.call("Full screen "+xServer.screenInfo+": "+filled);
+            }
             setupXEnvironment();
         });
     }
@@ -503,8 +507,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 break;
             case R.id.menu_item_exit:
                 drawerLayout.closeDrawers();
-                if (gameSession == null || environment == null || shortcut.getExtra("freeze").equals("0")) exit();
-                else new LeaveDialog(this, shortcut.name, gameSession.getLastSave(), this::freeze, this::exit).show();
+                if (gameSession == null || environment == null) exit();
+                else new LeaveDialog(this, shortcut.name, gameSession, xServerView, shortcut.getExtra("freeze").equals("0") ? null : this::freeze, this::exit).show();
                 break;
         }
         return true;
@@ -531,7 +535,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (picture != null) FileUtils.write(FrozenGame.picture(this), picture);
             else FrozenGame.picture(this).delete();
             new Thread(() -> {
-                gameSession.flush();
+                gameSession.findLastSave();
                 gameSession.setPaused(true);
             }).start();
             FrozenGame.freeze(this, shortcut);
@@ -748,7 +752,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         renderer.setMouseEffects(OwnEffects.load(this, renderer.getCursorScale()));
         renderer.setForceWindowsFullscreen(shortcut != null && shortcut.getExtra("forceFullscreen", "0").equals("1"));
 
-        if (shortcut != null && shortcut.getExtra("stretch").equals("1")) renderer.toggleFullscreen();
+        if (shortcut != null) {
+            if (GameFixes.shape(shortcut) > 0) renderer.toggleFullscreen();
+            renderer.setFilledProgram(GameFixes.filledProgram(shortcut));
+        }
 
         xServer.setRenderer(renderer);
         rootView.addView(xServerView);
@@ -812,6 +819,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         perfMeter = new PerfMeter(this);
         gyroController = new GyroController(this, xServer, winHandler, new GyroSettings(shortcut));
         quickPanel = new QuickPanel(rootView, shortcut, xServer, perfMeter, gyroController, new QuickPanel.Host() {
+            @Override
+            public void showSlots() {
+                if (gameSession != null) new LeaveDialog(XServerDisplayActivity.this, shortcut.name, gameSession, xServerView, null, null).show();
+            }
+
             @Override
             public void setFrameLimit(int fps) {
                 // DXVK already holds the limit it started with, and paces better than we can from outside.

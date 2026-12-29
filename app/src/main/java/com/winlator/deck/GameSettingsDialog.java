@@ -276,9 +276,9 @@ public class GameSettingsDialog extends DeckDialog {
 
     private void saves() {
         String[] ask = {context.getString(R.string.deck_ask_on), context.getString(R.string.deck_ask_off)};
-        section(R.string.deck_ask, R.string.deck_ask_hint, DeckUi.chips(context, ask, shortcut.getExtra("askStart").equals("0") ? 1 : 0, (index) -> put("askStart", index == 1 ? "0" : null)));
+        if (GameStore.hasPlaces(context)) section(R.string.deck_ask, R.string.deck_ask_hint, DeckUi.chips(context, ask, shortcut.getExtra("askStart").equals("0") ? 1 : 0, (index) -> put("askStart", index == 1 ? "0" : null)));
         String[] freeze = {context.getString(R.string.deck_freeze_on), context.getString(R.string.deck_off)};
-        section(R.string.deck_freeze, R.string.deck_freeze_setting_hint, DeckUi.chips(context, freeze, shortcut.getExtra("freeze").equals("0") ? 1 : 0, (index) -> put("freeze", index == 1 ? "0" : null)));
+        if (GameStore.hasFreezing(context)) section(R.string.deck_freeze, R.string.deck_freeze_setting_hint, DeckUi.chips(context, freeze, shortcut.getExtra("freeze").equals("0") ? 1 : 0, (index) -> put("freeze", index == 1 ? "0" : null)));
     }
 
     private void troubleshooting() {

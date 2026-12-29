@@ -334,7 +334,7 @@
     <string name="deck_freeze_setting_hint">Offered when you leave the game. Turn it off for a game that does not come back properly.</string>
     <string name="deck_freeze_on">Offer it</string>
     <string name="deck_leave_not_saved">Save inside the game first: it has not saved since you started it</string>
-    <string name="deck_leave_saved_now">The game saved less than a minute ago. Now choose a place</string>
+    <string name="deck_leave_saved_now">The game saved less than a minute ago</string>
     <string name="deck_leave_saved">Last saved %1$d min ago</string>
     <string name="deck_leaving">Keeping your last save…</string>
     <string name="deck_ask">Question at the start</string>
@@ -354,4 +354,10 @@
     <string name="deck_slot_failed">Not saved. The place is as it was</string>
     <string name="deck_slot_how">Empty. Fill it inside the game: quick menu, Save to a place</string>
     <string name="deck_slot_saved_old">Saved, but as of your last save on another day: the game has not saved since you started it</string>
+    <string name="deck_places_switch">Save places</string>
+    <string name="deck_places_switch_hint">Five places per game, shown before it starts. When off, games start at once. What the places hold stays.</string>
+    <string name="deck_freeze_switch">Offer to freeze a game when leaving it</string>
+    <string name="deck_slot_back_to">Back to the save of\n%1$s</string>
+    <string name="deck_slot_old_ask">The game last saved %1$d min ago, and this place leads back to that point, not to this moment. Better save inside the game first. Fill it anyway?</string>
+    <string name="deck_slot_never_ask">The game has not saved since you started it, so this place leads back to an older save, not to this moment. Better save inside the game first. Fill it anyway?</string>
 </resources>

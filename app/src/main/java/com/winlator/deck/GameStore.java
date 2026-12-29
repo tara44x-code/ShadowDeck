@@ -1,5 +1,6 @@
 package com.winlator.deck;
 
+import androidx.preference.PreferenceManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -287,6 +288,17 @@ public abstract class GameStore {
         shortcut.putExtra("forceFullscreen", "1");
         shortcut.putExtra("hudMode", String.valueOf(FrameRating.Mode.SIMPLE.ordinal()));
         shortcut.saveData();
+    }
+
+    public static final String PLACES = "save_places", FREEZING = "freeze_games";
+
+    /** Switched for all games in the settings; what the places hold stays either way. */
+    public static boolean hasPlaces(Context context) {
+        return PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PLACES, true);
+    }
+
+    public static boolean hasFreezing(Context context) {
+        return PreferenceManager.getDefaultSharedPreferences(context).getBoolean(FREEZING, true);
     }
 
     /** The last saves of one game, see SaveKeeper. */

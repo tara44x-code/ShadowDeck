@@ -35,7 +35,9 @@ public abstract class GameFixes {
     /** 0 keeps the proportions, 1 stretches, 2 gives the game a 16:9 screen and stretches that. */
     public static int shape(Shortcut shortcut) {
         String choice = shortcut.getExtra("stretch");
-        return choice.isEmpty() ? isWideOnly(shortcut.path) ? 2 : 0 : choice.equals("2") ? 2 : choice.equals("1") ? 1 : 0;
+        // Plain stretching leaves the bars in these games, so it means the same there.
+        if (isWideOnly(shortcut.path)) return choice.equals("0") ? 0 : 2;
+        return choice.equals("2") ? 2 : choice.equals("1") ? 1 : 0;
     }
 
     /** The same height at 16:9. */

@@ -507,8 +507,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 break;
             case R.id.menu_item_exit:
                 drawerLayout.closeDrawers();
-                if (gameSession == null || environment == null) exit();
-                else new LeaveDialog(this, shortcut.name, gameSession, xServerView, shortcut.getExtra("freeze").equals("0") ? null : this::freeze, this::exit).show();
+                boolean freezes = shortcut != null && GameStore.hasFreezing(this) && !shortcut.getExtra("freeze").equals("0");
+                if (gameSession == null || environment == null || (!freezes && !GameStore.hasPlaces(this))) exit();
+                else new LeaveDialog(this, shortcut.name, gameSession, xServerView, freezes ? this::freeze : null, this::exit).show();
                 break;
         }
         return true;

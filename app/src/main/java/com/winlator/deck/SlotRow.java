@@ -35,13 +35,14 @@ class SlotRow {
         LinearLayout row = new LinearLayout(activity);
         ArrayList<File> files = new ArrayList<>();
         ArrayList<ImageView> images = new ArrayList<>();
+        ArrayList<TextView> times = new ArrayList<>();
         File before = withUndo ? SaveKeeper.before(store) : null;
         for (int number = 1; number <= SaveKeeper.SLOTS; number++) {
             int slot = number;
             File file = SaveKeeper.slot(store, number);
-            add(activity, row, files, images, file, activity.getString(R.string.deck_slot, number), () -> chosen.run(slot, file));
+            add(activity, row, files, images, times, file, activity.getString(R.string.deck_slot, number), () -> chosen.run(slot, file));
         }
-        if (before != null) add(activity, row, files, images, before, activity.getString(R.string.deck_saves_before), () -> chosen.run(0, before));
+        if (before != null) add(activity, row, files, images, times, before, activity.getString(R.string.deck_saves_before), () -> chosen.run(0, before));
         scroll.addView(row);
 
         new Thread(() -> {
@@ -49,6 +50,9 @@ class SlotRow {
                 byte[] bytes = files.get(i).isFile() ? SaveKeeper.picture(files.get(i)) : null;
                 Bitmap bitmap = bytes != null ? BitmapFactory.decodeByteArray(bytes, 0, bytes.length) : null;
                 ImageView image = images.get(i);
+                TextView time = times.get(i);
+                long progress = files.get(i).isFile() ? SaveKeeper.progressTime(files.get(i)) : 0;
+                if (progress > 0) activity.runOnUiThread(() -> time.setText(activity.getString(R.string.deck_slot_back_to, format(activity, progress))));
                 if (bitmap != null) activity.runOnUiThread(() -> {
                     image.setScaleType(ImageView.ScaleType.CENTER_CROP);
                     image.setAlpha(1f);
@@ -59,7 +63,7 @@ class SlotRow {
         return scroll;
     }
 
-    private static void add(Activity activity, LinearLayout row, ArrayList<File> files, ArrayList<ImageView> images, File file, String title, Runnable action) {
+    private static void add(Activity activity, LinearLayout row, ArrayList<File> files, ArrayList<ImageView> images, ArrayList<TextView> times, File file, String title, Runnable action) {
         boolean full = file.isFile();
         LinearLayout card = DeckUi.column(activity);
         int padding = DeckUi.dp(activity, 8);
@@ -73,11 +77,12 @@ class SlotRow {
         files.add(file);
         images.add(image);
         card.addView(image, new LinearLayout.LayoutParams(DeckUi.dp(activity, 160), DeckUi.dp(activity, 100)));
-        Date date = new Date(file.lastModified());
         TextView name = DeckUi.text(activity, title, 14, DeckUi.TEXT, true);
-        TextView time = DeckUi.text(activity, full ? DateFormat.getMediumDateFormat(activity).format(date)+"  "+DateFormat.getTimeFormat(activity).format(date) : activity.getString(R.string.deck_slot_empty), 12, DeckUi.TEXT_DIM, false);
+        TextView time = DeckUi.text(activity, full ? format(activity, file.lastModified()) : activity.getString(R.string.deck_slot_empty), 12, DeckUi.TEXT_DIM, false);
         name.setGravity(Gravity.CENTER);
         time.setGravity(Gravity.CENTER);
+        time.setMinLines(2);
+        times.add(time);
         card.addView(name, DeckUi.fill(activity, 6));
         card.addView(time, DeckUi.fill(activity, 0));
         card.setContentDescription(title);
@@ -85,6 +90,11 @@ class SlotRow {
         LinearLayout.LayoutParams params = DeckUi.lp(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0);
         if (row.getChildCount() > 0) params.setMarginStart(DeckUi.dp(activity, 10));
         row.addView(card, params);
+    }
+
+    private static String format(Context context, long time) {
+        Date date = new Date(time);
+        return DateFormat.getMediumDateFormat(context).format(date)+"  "+DateFormat.getTimeFormat(context).format(date);
     }
 
     static ImageView picture(Context context) {

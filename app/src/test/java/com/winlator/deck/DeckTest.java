@@ -576,6 +576,10 @@ public class DeckTest {
         keeper.save(1, new byte[]{1, 2, 3}, t + 3000);
         assertEquals(t + 3000, keeper.getLastSave());
         assertArrayEquals(new byte[]{1, 2, 3}, SaveKeeper.picture(SaveKeeper.slot(store, 1)));
+        // The point one comes back to, not the time the place was filled.
+        put(save, "two", t + 3000);
+        keeper.save(3, null, t + 900000);
+        assertTrue(Math.abs(SaveKeeper.progressTime(SaveKeeper.slot(store, 3)) - (t + 3000)) <= 2000);
         try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(SaveKeeper.slot(store, 1))) {
             assertNotNull(zip.getEntry("users/xuser/Documents/Mine/slot 1.sav"));
             assertNotNull(zip.getEntry("game/data/progress.bin"));

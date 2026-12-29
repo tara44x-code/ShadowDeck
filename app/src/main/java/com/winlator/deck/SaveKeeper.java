@@ -222,6 +222,16 @@ public class SaveKeeper {
         if (count != files) throw new IOException("Incomplete");
     }
 
+    /** When the game itself wrote what this place holds: the point one comes back to. Zero when unknown. */
+    public static long progressTime(File zip) {
+        long time = 0;
+        try (ZipFile archive = new ZipFile(zip)) {
+            for (ZipEntry entry : Collections.list(archive.entries())) if (isValid(entry.getName()) && !isSettings(entry.getName())) time = Math.max(time, entry.getTime());
+        }
+        catch (IOException e) {}
+        return time;
+    }
+
     /** What version 1.9.0 kept by itself moves into the empty places, newest first. */
     public static void adopt(File store) {
         for (int i = 1; i <= SLOTS; i++) if (slot(store, i).isFile()) return;

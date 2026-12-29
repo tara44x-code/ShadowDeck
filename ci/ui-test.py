@@ -406,10 +406,27 @@ if back != 'first-save\n' or not opened(): raise SystemExit('The earlier save wa
 no_crash('restored save')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
 # Frozen once more: starting anew has to close it, start the app again and open the game by itself.
-overlay('9a'); leave('9a-leave', 'it has not saved'); tap('Freeze the game', exact=False); time.sleep(4); wait('Games: 1'); pid = sh('shell', 'pidof', PKG).decode().strip()
+overlay('9a'); leave('9a-leave', 'it has not saved'); tap('Place 3'); wait('has not saved since', exact=False); shot('9a2-old-warning'); tap('OK'); time.sleep(4); shot('9a3-filled')
+if held(3) != 'first-save\n': raise SystemExit('Place 3 is wrong')
+tap('Freeze the game', exact=False); time.sleep(4); wait('Games: 1'); pid = sh('shell', 'pidof', PKG).decode().strip()
 play_card(); sh('logcat', '-c'); tap('Close it and start again'); time.sleep(10); shot('9b-started-anew'); no_crash('start anew')
 if not opened() or sh('shell', 'pidof', PKG, check=False).decode().strip() == pid: raise SystemExit('The game was not started anew')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
+# Switched off in the settings: no question at the start, no places in the game, and nothing deleted.
+menu('Settings'); wait('Save places'); time.sleep(1); shot('9e-settings'); tap('Save places'); time.sleep(1); menu('Library'); wait('Games: 1')
+for _ in range(2):
+    sh('logcat', '-c'); tap('Play Darksiders II Deathinitive Edition'); time.sleep(2)
+time.sleep(4); shot('9f-started-at-once'); no_crash('places off')
+if not opened() or find('Your five places'): raise SystemExit('The question still came')
+sh('shell', 'am', 'force-stop', PKG); overlay('9g'); sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(1.5)
+for _ in range(4):
+    if find('Exit'): break
+    sh('shell', 'input', 'swipe', '200', '700', '200', '300', '400'); time.sleep(1)
+tap('Exit'); wait('Freeze the game', exact=False); shot('9h-leave-without-places')
+if find('Save to a place'): raise SystemExit('The places are still offered')
+if held(1) != 'first-save\n': raise SystemExit('Switching off lost a place')
+sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
+menu('Settings'); wait('Save places'); tap('Save places'); time.sleep(1); menu('Library'); wait('Games: 1')
 tap('Settings'); wait('Performance mode'); scroll_to('Question at the start'); shot('9c-start-settings'); scroll_to('Automatic'); shot('9d-compat'); tap('Start at once') if find('Start at once') else (sh('shell', 'input', 'swipe', '800', '400', '800', '620', '400'), time.sleep(1), tap('Start at once'))
 tap('Close'); time.sleep(1)
 tap('Settings'); wait('Performance mode'); scroll_to('Move and resize buttons for this game'); tap('Move and resize buttons for this game'); time.sleep(5); shot('skin-editor'); no_crash('editor with skin')

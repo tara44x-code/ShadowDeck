@@ -29,7 +29,7 @@ class PlayDialog extends DeckDialog {
 
     static boolean isNeeded(MainActivity activity, Shortcut game) {
         if (FrozenGame.is(game) || FrozenGame.isLost(activity, game) || !game.getExtra("crashNote").isEmpty()) return true;
-        return !game.getExtra("askStart").equals("0");
+        return GameStore.hasPlaces(activity) && !game.getExtra("askStart").equals("0");
     }
 
     PlayDialog(MainActivity activity, Shortcut game, Start start) {
@@ -69,7 +69,7 @@ class PlayDialog extends DeckDialog {
             start.run();
         }), DeckUi.fill(activity, 12));
 
-        section(R.string.deck_kept_saves, R.string.deck_kept_saves_hint, SlotRow.build(activity, GameStore.savesFolder(game.name), true, (number, file) -> {
+        if (GameStore.hasPlaces(activity)) section(R.string.deck_kept_saves, R.string.deck_kept_saves_hint, SlotRow.build(activity, GameStore.savesFolder(game.name), true, (number, file) -> {
             if (file.isFile()) ContentDialog.confirm(activity, R.string.deck_kept_ask, () -> restore(file));
             else AppUtils.showToast(activity, R.string.deck_slot_how);
         }));

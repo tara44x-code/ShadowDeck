@@ -227,7 +227,7 @@ public class QuickPanel {
         if (!DeckUi.isArabic(context)) header.addView(closeButton, closeParams);
         column.addView(header);
 
-        column.addView(DeckUi.button(context, "💾  "+context.getString(R.string.deck_slots_save), true, () -> {
+        if (GameStore.hasPlaces(context)) column.addView(DeckUi.button(context, "💾  "+context.getString(R.string.deck_slots_save), true, () -> {
             close();
             host.showSlots();
         }), DeckUi.fill(context, 12));

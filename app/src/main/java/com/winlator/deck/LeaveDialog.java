@@ -14,6 +14,8 @@ import java.io.IOException;
 
 /** Inside a game: fill one of the five places, and when leaving also freeze or close the game. */
 public class LeaveDialog extends DeckDialog {
+    /** From this age on the player is told how far back a place would lead. */
+    private static final int OLD = 5;
     private final Activity activity;
     private final GameSession session;
     private final XServerView view;
@@ -32,8 +34,10 @@ public class LeaveDialog extends DeckDialog {
         state = DeckUi.text(activity, activity.getString(R.string.deck_slots_looking), 15, DeckUi.TEXT_DIM, true);
         body.addView(state, DeckUi.fill(activity, 6));
         slots = new FrameLayout(activity);
-        section(R.string.deck_slots_save, R.string.deck_slots_save_hint, slots);
-        showSlots();
+        if (GameStore.hasPlaces(activity)) {
+            section(R.string.deck_slots_save, R.string.deck_slots_save_hint, slots);
+            showSlots();
+        }
 
         if (freeze != null) {
             body.addView(DeckUi.button(activity, "❄  "+activity.getString(R.string.deck_freeze), false, () -> {
@@ -66,9 +70,24 @@ public class LeaveDialog extends DeckDialog {
         slots.removeAllViews();
         slots.addView(SlotRow.build(activity, store, false, (number, file) -> {
             if (busy) return;
-            if (file.isFile()) ContentDialog.confirm(activity, R.string.deck_slot_replace, () -> save(number));
-            else save(number);
+            ask(number, file.isFile());
         }));
+    }
+
+    /** The picture shows this moment, but the game goes on from its own last save. Said before, not found out later. */
+    private void ask(int number, boolean full) {
+        busy = true;
+        new Thread(() -> {
+            long lastSave = session.findLastSave(), minutes = Math.max(0, System.currentTimeMillis() - lastSave) / 60000;
+            activity.runOnUiThread(() -> {
+                busy = false;
+                if (!isShowing()) return;
+                String warning = lastSave == 0 ? activity.getString(R.string.deck_slot_never_ask) : minutes >= OLD ? activity.getString(R.string.deck_slot_old_ask, (int)minutes) : "";
+                if (full) warning += (warning.isEmpty() ? "" : "\n\n")+activity.getString(R.string.deck_slot_replace);
+                if (warning.isEmpty()) save(number);
+                else ContentDialog.confirm(activity, warning, () -> save(number));
+            });
+        }).start();
     }
 
     private void save(int number) {

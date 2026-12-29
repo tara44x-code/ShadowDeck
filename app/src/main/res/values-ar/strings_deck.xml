@@ -334,7 +334,7 @@
     <string name="deck_freeze_setting_hint">يظهر الخيار عند الخروج من اللعبة. أوقفه إذا كانت هذه اللعبة لا ترجع بشكل صحيح.</string>
     <string name="deck_freeze_on">مفعّل</string>
     <string name="deck_leave_not_saved">احفظ داخل اللعبة أولًا: لم تحفظ شيئًا منذ شغّلتها</string>
-    <string name="deck_leave_saved_now">اللعبة حفظت قبل أقل من دقيقة. اختر خانة الآن</string>
+    <string name="deck_leave_saved_now">اللعبة حفظت قبل أقل من دقيقة</string>
     <string name="deck_leave_saved">آخر حفظ قبل %1$d دقيقة</string>
     <string name="deck_leaving">يحفظ آخر تقدم لك…</string>
     <string name="deck_ask">رسالة بداية اللعبة</string>
@@ -354,4 +354,10 @@
     <string name="deck_slot_failed">لم تُحفظ. بقيت الخانة كما كانت</string>
     <string name="deck_slot_how">فارغة. املأها من داخل اللعبة: القائمة السريعة ثم «احفظ في خانة»</string>
     <string name="deck_slot_saved_old">انحفظت آخر نقطة حفظ قديمة، لأن اللعبة لم تحفظ شيئًا منذ شغّلتها</string>
+    <string name="deck_places_switch">خانات الحفظ</string>
+    <string name="deck_places_switch_hint">خمس خانات لكل لعبة تظهر قبل تشغيلها. إذا أوقفتها تفتح الألعاب مباشرة، وتبقى خاناتك محفوظة.</string>
+    <string name="deck_freeze_switch">خيار تجميد اللعبة عند الخروج</string>
+    <string name="deck_slot_back_to">ترجع لحفظ\n%1$s</string>
+    <string name="deck_slot_old_ask">آخر حفظ داخل اللعبة قبل %1$d دقيقة، والخانة ترجعك له وليس لهذه اللحظة. الأفضل أن تحفظ داخل اللعبة أولًا. هل تملأ الخانة الآن؟</string>
+    <string name="deck_slot_never_ask">اللعبة لم تحفظ منذ شغّلتها، فالخانة ترجعك لحفظ أقدم وليس لهذه اللحظة. الأفضل أن تحفظ داخل اللعبة أولًا. هل تملأ الخانة الآن؟</string>
 </resources>

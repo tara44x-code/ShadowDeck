@@ -35,7 +35,7 @@ wineserver -k
 
 # The desktop's helper: start a setup from an Arabic folder, copy and paste Arabic, new colours, close a window.
 wineserver -w; bash tools/desk/build.sh "$D/ShadowDeck/desk.exe" || exit 1
-python3 -c "import struct; open('$D/wall.bmp','wb').write(b'BM'+struct.pack('<IIIIiiHHIIiiII',58,0,54,40,1,1,1,24,0,4,0,0,0,0)+bytes((30,30,200,0)))"
+python3 -c "import struct; open('$D/wall.bmp','wb').write(b'BM'+struct.pack('<IIIIiiHHIIiiII',54+1152*720*3,0,54,40,1152,720,1,24,0,4,0,0,0,0)+bytes((30,30,200))*1152*720)"
 x86_64-w64-mingw32-gcc -O1 -static -s -mwindows ci/lab/pad.c -lgdi32 -o "$D/pad.exe" || exit 1
 mkdir -p "$D/ألعاب"; echo '#include <windows.h>
 int main(int c,char**v){WCHAR d[260];GetCurrentDirectoryW(260,d);HANDLE f=CreateFileW(L"here.txt",GENERIC_WRITE,0,0,CREATE_ALWAYS,0,0);CloseHandle(f);Sleep(3000);return c>1?5:4;}' > /tmp/setup.c

@@ -500,7 +500,7 @@ tap('ابدأ'); wait('ثبّت لعبة أو برنامج'); shot('98c-desktop-
 for theme, tag in (('أسود', 'd-black'), ('نيون', 'e-neon'), ('شتوي', 'f-winter')):
     tap(theme); time.sleep(3); shot('98' + tag); no_crash(theme)
     look = sh('shell', f'cat {drive}/ShadowDeck/look.txt').decode().splitlines(); print(theme, look[:3], len(look))
-    if len(look) != 31 or (look[0] == '') != (theme == 'أسود'): raise SystemExit('The theme was not handed over')
+    if len(look) != 31 or look[0].endswith('plain.bmp') != (theme == 'أسود'): raise SystemExit('The theme was not handed over')
 sh('pull', f'/data/data/{PKG}/files/rootfs/home/xuser-1/.cache/wallpaper.bmp', 'winter.bmp'); Image.open('winter.bmp').convert('RGB').save('shots/98g-winter-wallpaper.png')
 tap('مدير المهام'); time.sleep(2); shot('98h-desktop-tasks'); no_crash('task manager'); open_desktop()
 tap('ابدأ'); tap('ثبّت لعبة أو برنامج'); time.sleep(2); shot('98i-choose-setup')

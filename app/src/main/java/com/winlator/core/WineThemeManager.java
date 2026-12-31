@@ -91,11 +91,17 @@ public abstract class WineThemeManager {
         return value != null ? value : Color.red(info.backgroundColor)+" "+Color.green(info.backgroundColor)+" "+Color.blue(info.backgroundColor);
     }
 
-    /** The same look for a desktop that is already open, see tools/desk: wallpaper first, then the colours. */
+    /** The same look for a desktop that is already open, see tools/desk: wallpaper first, then the colours, which only programs started afterwards take over. */
     public static String prepareLook(Context context, ThemeInfo info, ScreenInfo screenInfo) {
         boolean image = info.backgroundType == BackgroundType.IMAGE;
+        // Windows' own desktop keeps the background colour it started with, so a plain one is handed over as a picture.
         if (image) createWallpaperBMPFile(context, info.wallpaperId, screenInfo);
-        StringBuilder look = new StringBuilder(image ? RootFS.getDosUserCachePath()+"\\wallpaper.bmp" : "").append('\n');
+        else {
+            Bitmap plain = Bitmap.createBitmap(screenInfo.width, screenInfo.height, Bitmap.Config.ARGB_8888);
+            plain.eraseColor(info.backgroundColor);
+            MSBitmap.create(plain, new File(RootFS.find(context).getRootDir(), RootFS.USER_CACHE_PATH+"/plain.bmp"));
+        }
+        StringBuilder look = new StringBuilder(RootFS.getDosUserCachePath()).append(image ? "\\wallpaper.bmp" : "\\plain.bmp").append('\n');
         for (Object[] color : COLORS) look.append(color[1]).append(' ').append(value(info, color)).append('\n');
         return look.toString();
     }

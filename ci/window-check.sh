@@ -44,15 +44,15 @@ printf 'C:\\ألعاب\\setup.exe\n\n' > "$D/ShadowDeck/run.txt"; rm -f "$D/Shad
 inside 'C:\ShadowDeck\desk.exe' /run; sleep 2; [ -f "$D/ShadowDeck/run.done" ] && fail "the setup was not waited for"; sleep 5
 [ "$(cat "$D/ShadowDeck/run.done")" = 4 ] && [ -f "$D/ألعاب/here.txt" ] || fail "setup: $(cat "$D/ShadowDeck/run.done")"
 printf 'C:\\missing.exe\n\n' > "$D/ShadowDeck/run.txt"; inside 'C:\ShadowDeck\desk.exe' /run; sleep 3; [ "$(cat "$D/ShadowDeck/run.done")" = failed ] || fail "a missing setup"
-import -window root /tmp/desk1.png 2>/dev/null
-printf 'سلام Hello' > "$D/ShadowDeck/clip.in"; inside 'C:\ShadowDeck\desk.exe' /paste; sleep 3
+xdotool mousemove 250 145 click 1; sleep 1; printf 'سلام Hello' > "$D/ShadowDeck/clip.in"; inside 'C:\ShadowDeck\desk.exe' /paste; sleep 3
 inside 'C:\ShadowDeck\desk.exe' /copy; sleep 3; echo "copied: $(cat "$D/ShadowDeck/clip.out")"
-printf '\n15 238 234 251\n2 116 48 234\n1 10 20 30\n' > "$D/ShadowDeck/look.txt"; inside 'C:\ShadowDeck\desk.exe' /look; sleep 3
+printf '\n15 238 234 251\n2 116 48 234\n1 10 20 30\n' > "$D/ShadowDeck/look.txt"; inside 'C:\ShadowDeck\desk.exe' /look; sleep 3; inside 'C:\pad.exe' new; sleep 3
 tr -d '\r' < "$D/pad.txt"; handle=$(grep -o 'window 0x[0-9a-fA-F]*' "$D/pad.txt" | head -1 | cut -d' ' -f2)
 inside 'C:\ShadowDeck\desk.exe' /close $handle; sleep 4; tr -d '\r' < "$D/pad.txt" > /tmp/pad.txt; cat /tmp/pad.txt
 grep -q 'text سلام Hello' /tmp/pad.txt || fail "paste"
 [ "$(cat "$D/ShadowDeck/clip.out")" = 'سلام Hello' ] || fail "copy"
-grep -q 'colours 238 234 251, 116 48 234' /tmp/pad.txt || fail "colours"
+grep -q 'new colours 238 234 251, 116 48 234' /tmp/pad.txt || fail "colours"
+grep -q 'minimised -' /tmp/pad.txt || fail "a minimised window stays on the screen"
 grep -q '^closed' /tmp/pad.txt || fail "close"
 wineserver -k; echo "Desktop helper test passed"
 echo "Trainer window test passed"

@@ -729,7 +729,7 @@ public class DesktopShell implements WindowManager.OnWindowModificationListener 
         return DeckUi.chips(activity, names.toArray(new String[0]), values.indexOf(container.getDesktopTheme()), (index) -> setTheme(values.get(index)));
     }
 
-    /** At once, for the wallpaper, the colours of open windows, and the bar. */
+    /** The wallpaper and the bar change at once, colours with the next program that starts. */
     private void setTheme(String theme) {
         container.setDesktopTheme(theme);
         container.saveData();

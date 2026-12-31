@@ -1,6 +1,6 @@
 /* The Windows side of ShadowDeck's own desktop. Everything it is told lies in files next to it, in UTF-8,
  * because the bridge that starts it only carries short, plain command lines.
- *   desk.exe /start        keeps an empty desktop open
+ *   desk.exe /start        keeps an empty desktop open, and therefore never ends
  *   desk.exe /run          starts what run.txt says (program, then arguments) and writes run.done when it has ended
  *   desk.exe /look         look.txt: wallpaper, or nothing, then one line per colour: index r g b
  *   desk.exe /copy         Ctrl+C in the program in front, then its text into clip.out
@@ -177,6 +177,12 @@ int main(int argc, char **argv) {
     if (!lstrcmpiA(task, "/copy")) return copy();
     if (!lstrcmpiA(task, "/paste")) return paste();
     if (!lstrcmpiA(task, "/close") && argc > 2) return !PostMessageW((HWND)(ULONG_PTR)strtoull(argv[2], NULL, 0), WM_SYSCOMMAND, SC_CLOSE, 0);
-    if (!lstrcmpiA(task, "/start")) writeFile(FOLDER L"start.done", "1", 1);
+    if (!lstrcmpiA(task, "/start")) {
+        /* Windows closes a desktop, and the session with it, a second after its last program has ended. This is the
+         * program that does not end: it sleeps, takes no processor time, and goes when the session does. */
+        GetDesktopWindow();
+        writeFile(FOLDER L"start.done", "1", 1);
+        Sleep(INFINITE);
+    }
     return 0;
 }

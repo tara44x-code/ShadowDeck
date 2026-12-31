@@ -450,7 +450,7 @@ scroll_to('الجايروسكوب'); shot('23-arabic-settings-2'); scroll_to('ا
 tap('إغلاق'); time.sleep(1)
 sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('24-arabic-menu'); no_crash('arabic menu')
 time.sleep(1.5); shot('24b-arabic-menu')
-find('حول التطبيق') or sh('shell', 'input', 'swipe', '1100', '720', '1100', '420', '400'); tap('حول التطبيق'); wait('مهند سات لنك'); time.sleep(5); shot('70-arabic-about'); scroll_to('تراخيص البرامج مفتوحة المصدر'); shot('70b-arabic-about')
+find('حول التطبيق') or sh('shell', 'input', 'swipe', '200', '720', '200', '420', '400'); tap('حول التطبيق'); wait('مهند سات لنك'); time.sleep(5); shot('70-arabic-about'); scroll_to('تراخيص البرامج مفتوحة المصدر'); shot('70b-arabic-about')
 menu('المكتبة'); wait('إضافة لعبة'); sh('shell', 'wm', 'size', '1504x2400'); sh('shell', 'wm', 'density', '320'); time.sleep(8); shot('80-portrait-library'); time.sleep(6); shot('80b-portrait-library')
 tap('الألعاب: ', exact=False); wait('حسب الاسم'); shot('81-sort'); tap('آخر لعبة لعبتها أولًا'); no_crash('sort')
 sh('shell', 'wm', 'size', 'reset'); sh('shell', 'wm', 'density', '240'); time.sleep(8)

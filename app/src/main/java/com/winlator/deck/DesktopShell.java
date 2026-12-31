@@ -239,7 +239,8 @@ public class DesktopShell implements WindowManager.OnWindowModificationListener 
     }
 
     public void stop() {
-        xServer.windowManager.removeOnWindowModificationListener(this);
+        // The list of listeners belongs to the programs' threads; this one just stops answering.
+        pending.set(true);
         handler.removeCallbacksAndMessages(null);
         watch(false);
         install.stop();

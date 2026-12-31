@@ -655,4 +655,77 @@ public class DeckTest {
         catch (java.io.IOException e) {}
         assertEquals(1, root.listFiles().length);
     }
+
+    private static void program(File root, String path, int size) throws Exception {
+        File file = new File(root, path);
+        file.getParentFile().mkdirs();
+        java.nio.file.Files.write(file.toPath(), new byte[size]);
+    }
+
+    @Test
+    public void setupsAreFollowedToTheGame() throws Exception {
+        File drive = java.nio.file.Files.createTempDirectory("drive").toFile(), programs = new File(drive, "Program Files (x86)"), desktop = new File(drive, "users/xuser/Desktop"), games = new File(drive, "Games");
+        program(drive, "Program Files (x86)/Old Game/old.exe", 9000);
+        program(drive, "windows/notepad.exe", 9000);
+        program(drive, "Games/Kept/kept.exe", 9000);
+        desktop.mkdirs();
+        GameFinder finder = new GameFinder(Arrays.asList(drive, programs, games), Arrays.asList(desktop));
+        assertTrue(finder.findNew(null).isEmpty());
+        program(drive, "Program Files (x86)/Castle Story/unins000.exe", 9000);
+        program(drive, "Program Files (x86)/Castle Story/_CommonRedist/vcredist_x86.exe", 20000);
+        program(drive, "Program Files (x86)/Castle Story/tools/viewer.exe", 6000);
+        program(drive, "Program Files (x86)/Castle Story/bin/CastleStory.exe", 3000);
+        program(drive, "Program Files (x86)/Castle Story/movies.exe", 5000);
+        List<File> found = finder.findNew(null);
+        assertEquals("CastleStory.exe", found.get(0).getName());
+        for (File file : found) assertFalse(file.getName(), file.getName().matches("unins000.exe|vcredist_x86.exe|old.exe|notepad.exe|kept.exe"));
+
+        // A game whose program has nothing in common with its folder is told by the link on the desktop.
+        finder = new GameFinder(Arrays.asList(drive, programs, games), Arrays.asList(desktop));
+        program(drive, "Games/Night Road/NR7.exe", 2000);
+        program(drive, "Games/Night Road/movie.exe", 3000);
+        program(desktop, "NR7.lnk", 10);
+        assertEquals("NR7.exe", finder.findNew(null).get(0).getName());
+        assertEquals("NR7.exe", finder.findNew(null).get(0).getName());
+
+        // Into a folder that was there already.
+        finder = new GameFinder(Arrays.asList(drive, programs, games), Arrays.asList(desktop));
+        assertTrue(finder.findNew(null).isEmpty());
+        assertEquals("kept.exe", finder.findNew(new File(games, "Kept")).get(0).getName());
+        // The folder of games itself is new.
+        finder = new GameFinder(Arrays.asList(drive, new File(drive, "New")), Arrays.asList(desktop));
+        program(drive, "New/One/one.exe", 100);
+        assertEquals(1, finder.findNew(null).size());
+    }
+
+    private static DesktopShell.Program window(int width, int height, boolean surface, boolean bare, boolean iconic) {
+        DesktopShell.Program program = new DesktopShell.Program();
+        program.width = width;
+        program.height = height;
+        program.surface = surface;
+        program.bare = bare;
+        program.iconic = iconic;
+        return program;
+    }
+
+    @Test
+    public void theDesktopStepsAsideForGames() {
+        DesktopShell.Program small = window(400, 300, false, false, false), file = window(1152, 720, false, false, false), game = window(1152, 720, true, true, false);
+        assertEquals(DesktopShell.Cover.NONE, DesktopShell.coverOf(new ArrayList<>(), 1152, 720));
+        assertEquals(DesktopShell.Cover.WINDOWS, DesktopShell.coverOf(new ArrayList<>(Arrays.asList(small)), 1152, 720));
+        assertEquals(DesktopShell.Cover.FILLED, DesktopShell.coverOf(new ArrayList<>(Arrays.asList(small, file)), 1152, 720));
+        assertEquals(DesktopShell.Cover.GAME, DesktopShell.coverOf(new ArrayList<>(Arrays.asList(small, game)), 1152, 720));
+        // A message in front of a running game does not bring the desktop back over it.
+        assertEquals(DesktopShell.Cover.GAME, DesktopShell.coverOf(new ArrayList<>(Arrays.asList(game, small)), 1152, 720));
+        assertEquals(DesktopShell.Cover.GAME, DesktopShell.coverOf(new ArrayList<>(Arrays.asList(window(1000, 600, true, false, false))), 1152, 720));
+        assertEquals(DesktopShell.Cover.WINDOWS, DesktopShell.coverOf(new ArrayList<>(Arrays.asList(window(320, 240, true, false, false))), 1152, 720));
+        assertEquals(DesktopShell.Cover.GAME, DesktopShell.coverOf(new ArrayList<>(Arrays.asList(window(1152, 720, false, true, false))), 1152, 720));
+        assertEquals(DesktopShell.Cover.NONE, DesktopShell.coverOf(new ArrayList<>(Arrays.asList(window(1152, 720, true, true, true))), 1152, 720));
+    }
+
+    @Test
+    public void windowsOwnProgramsAreNotOffered() {
+        for (String name : new String[]{"explorer.exe", "WinHandler.exe", "desk.exe", "services.exe", "winedevice.exe", ""}) assertTrue(name, StuckDialog.isSystem(name));
+        for (String name : new String[]{"setup.exe", "steam.exe", "desktop.exe", "wfm.exe"}) assertFalse(name, StuckDialog.isSystem(name));
+    }
 }

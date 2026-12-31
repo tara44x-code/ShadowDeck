@@ -39,6 +39,13 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:text="@string/deck_freeze_switch" />
+
+                    <CheckBox
+                        android:id="@+id/CBModernDesktop"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/deck_desk_switch" />
                 </LinearLayout>
             </FrameLayout>
 

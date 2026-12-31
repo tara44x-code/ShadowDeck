@@ -32,4 +32,27 @@ echo 'int main(void){return 7;}' > /tmp/quit.c; x86_64-w64-mingw32-gcc -static /
 inside 'C:\fullscreen.exe'; sleep 6; inside 'C:\ShadowDeck\sdsync.exe' '"fullscreen.exe"'; sleep 14
 tr -d '\r' < "$D/ShadowDeck/sdsync.exe.log" | grep 'closed by itself, code 7' || { cat "$D/ShadowDeck/sdsync.exe.log"; fail "a trainer that quits is not noticed"; }
 wineserver -k
+
+# The desktop's helper: start a setup from an Arabic folder, copy and paste Arabic, new colours, close a window.
+wineserver -w; bash tools/desk/build.sh "$D/ShadowDeck/desk.exe" || exit 1
+x86_64-w64-mingw32-gcc -O1 -static -s ci/lab/pad.c -lgdi32 -o "$D/pad.exe" || exit 1
+mkdir -p "$D/ألعاب"; echo '#include <windows.h>
+int main(int c,char**v){WCHAR d[260];GetCurrentDirectoryW(260,d);HANDLE f=CreateFileW(L"here.txt",GENERIC_WRITE,0,0,CREATE_ALWAYS,0,0);CloseHandle(f);Sleep(3000);return c>1?5:4;}' > /tmp/setup.c
+x86_64-w64-mingw32-gcc -static /tmp/setup.c -o "$D/ألعاب/setup.exe"
+inside 'C:\ShadowDeck\desk.exe' /start; sleep 5; inside 'C:\pad.exe'; sleep 5
+printf 'C:\\ألعاب\\setup.exe\n\n' > "$D/ShadowDeck/run.txt"; rm -f "$D/ShadowDeck/run.done"
+inside 'C:\ShadowDeck\desk.exe' /run; sleep 2; [ -f "$D/ShadowDeck/run.done" ] && fail "the setup was not waited for"; sleep 5
+[ "$(cat "$D/ShadowDeck/run.done")" = 4 ] && [ -f "$D/ألعاب/here.txt" ] || fail "setup: $(cat "$D/ShadowDeck/run.done")"
+printf 'C:\\missing.exe\n\n' > "$D/ShadowDeck/run.txt"; inside 'C:\ShadowDeck\desk.exe' /run; sleep 3; [ "$(cat "$D/ShadowDeck/run.done")" = failed ] || fail "a missing setup"
+import -window root /tmp/desk1.png 2>/dev/null
+printf 'سلام Hello' > "$D/ShadowDeck/clip.in"; inside 'C:\ShadowDeck\desk.exe' /paste; sleep 3
+inside 'C:\ShadowDeck\desk.exe' /copy; sleep 3; echo "copied: $(cat "$D/ShadowDeck/clip.out")"
+printf '\n15 238 234 251\n2 116 48 234\n1 10 20 30\n' > "$D/ShadowDeck/look.txt"; inside 'C:\ShadowDeck\desk.exe' /look; sleep 3
+tr -d '\r' < "$D/pad.txt"; handle=$(grep -o 'window 0x[0-9a-fA-F]*' "$D/pad.txt" | head -1 | cut -d' ' -f2)
+inside 'C:\ShadowDeck\desk.exe' /close $handle; sleep 4; tr -d '\r' < "$D/pad.txt" > /tmp/pad.txt; cat /tmp/pad.txt
+grep -q 'text سلام Hello' /tmp/pad.txt || fail "paste"
+[ "$(cat "$D/ShadowDeck/clip.out")" = 'سلام Hello' ] || fail "copy"
+grep -q 'colours 238 234 251, 116 48 234' /tmp/pad.txt || fail "colours"
+grep -q '^closed' /tmp/pad.txt || fail "close"
+wineserver -k; echo "Desktop helper test passed"
 echo "Trainer window test passed"

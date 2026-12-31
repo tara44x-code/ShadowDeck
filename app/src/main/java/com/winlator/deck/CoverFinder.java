@@ -1,10 +1,12 @@
 package com.winlator.deck;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.winlator.container.Shortcut;
 import com.winlator.core.Callback;
 import com.winlator.core.StreamUtils;
 
@@ -81,6 +83,22 @@ public abstract class CoverFinder {
             results.add(new Result(String.valueOf(item.getLong("id")), name, item.optString("tiny_image")));
         }
         return results;
+    }
+
+    /** Only an exact title match is applied by itself; anything else is left for the user to choose. */
+    static void auto(Context context, Shortcut game, Runnable onSaved, Runnable onNone) {
+        search(game.name, (results) -> {
+            if (results == null) return;
+            for (Result result : results) {
+                if (!LibraryFragment.normalize(result.name).equals(LibraryFragment.normalize(game.name))) continue;
+                loadCover(result, (bitmap) -> {
+                    if (bitmap == null || !game.file.isFile()) return;
+                    if (GameStore.saveBitmap(bitmap, GameStore.coverFile(context, game), Bitmap.CompressFormat.JPEG)) onSaved.run();
+                });
+                return;
+            }
+            if (onNone != null) onNone.run();
+        });
     }
 
     public static void loadCover(Result result, Callback<Bitmap> callback) {

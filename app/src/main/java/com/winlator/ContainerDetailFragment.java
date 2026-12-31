@@ -299,7 +299,7 @@ public class ContainerDetailFragment extends Fragment {
 
         WineThemeManager.ThemeInfo desktopTheme = new WineThemeManager.ThemeInfo(isEditMode() ? container.getDesktopTheme() : WineThemeManager.DEFAULT_DESKTOP_THEME);
         RadioGroup rgDesktopTheme = view.findViewById(R.id.RGDesktopTheme);
-        rgDesktopTheme.check(desktopTheme.theme == WineThemeManager.Theme.LIGHT ? R.id.RBLight : R.id.RBDark);
+        rgDesktopTheme.check(desktopTheme.theme == WineThemeManager.Theme.DARK ? R.id.RBDark : R.id.RBLight);
         final ImagePickerView ipvDesktopBackgroundImage = view.findViewById(R.id.IPVDesktopBackgroundImage);
         ipvDesktopBackgroundImage.setSelectedSource(desktopTheme.wallpaperId);
         final ColorPickerView cpvDesktopBackgroundColor = view.findViewById(R.id.CPVDesktopBackgroundColor);
@@ -367,6 +367,8 @@ public class ContainerDetailFragment extends Fragment {
         ImagePickerView ipvDesktopBackgroundImage = view.findViewById(R.id.IPVDesktopBackgroundImage);
         ColorPickerView cpvDesktopBackground = view.findViewById(R.id.CPVDesktopBackgroundColor);
         WineThemeManager.Theme theme = rgDesktopTheme.getCheckedRadioButtonId() == R.id.RBLight ? WineThemeManager.Theme.LIGHT : WineThemeManager.Theme.DARK;
+        // Set from the desktop itself; this page only knows the two old ones.
+        if (theme == WineThemeManager.Theme.LIGHT && isEditMode() && new WineThemeManager.ThemeInfo(container.getDesktopTheme()).theme == WineThemeManager.Theme.VIOLET) theme = WineThemeManager.Theme.VIOLET;
 
        String desktopTheme = theme+","+type+","+cpvDesktopBackground.getColorAsString();
         if (type == WineThemeManager.BackgroundType.IMAGE) {

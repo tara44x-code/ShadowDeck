@@ -301,18 +301,8 @@ public class LibraryFragment extends Fragment {
         }));
     }
 
-    /** Only an exact title match is applied by itself; anything else is left for the user to choose. */
     private void findCover(Shortcut game) {
-        CoverFinder.search(game.name, (results) -> {
-            if (results == null) return;
-            for (CoverFinder.Result result : results) {
-                if (!normalize(result.name).equals(normalize(game.name))) continue;
-                CoverFinder.loadCover(result, (bitmap) -> {
-                    if (bitmap == null || !game.file.isFile()) return;
-                    if (GameStore.saveBitmap(bitmap, GameStore.coverFile(activity, game), Bitmap.CompressFormat.JPEG)) refresh();
-                });
-                return;
-            }
+        CoverFinder.auto(activity, game, this::refresh, () -> {
             if (isAdded()) AppUtils.showToast(activity, R.string.deck_cover_choose_later);
         });
     }

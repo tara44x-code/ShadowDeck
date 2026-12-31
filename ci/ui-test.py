@@ -488,4 +488,38 @@ w = Image.open('wallpaper.bmp').convert('RGB'); print('wallpaper', w.size, w.res
 if max(w.resize((1, 1)).getpixel((0, 0))) < 8: raise SystemExit('The wallpaper is black')
 reg = sh('shell', f'grep -A4 -i "Tomb Raider" /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/user.reg', check=False).decode(); print(reg)
 if '"RenderAPI"=dword:00000009' not in reg: raise SystemExit('Tomb Raider was not set to DirectX 9')
+# The new Windows desktop: every part of it, an installation from start to library, and a game started from it.
+drive = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c'
+def open_desktop():
+    sh('shell', 'am', 'force-stop', PKG); sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --ez ui_test true'); wait('ابدأ')
+open_desktop(); time.sleep(5); no_crash('desktop'); shot('98a-desktop')
+if not sh('shell', f'ls {drive}/ShadowDeck/desk.exe', check=False).strip(): raise SystemExit('The desktop helper is missing')
+for name in ('لوحة مفاتيح', 'كلك يمين', 'نسخ', 'لصق', 'تكبير', 'سد العالق', 'اللوحة السريعة'): wait(name, 5)
+tap('كلك يمين'); tap('تكبير'); tap('تكبير'); tap('تكبير'); tap('سد العالق'); wait('ويندوز لا يستجيب', 12, exact=False); shot('98b-desktop-stuck'); tap('إغلاق'); no_crash('stuck dialog')
+tap('ابدأ'); wait('ثبّت لعبة أو برنامج'); shot('98c-desktop-start')
+for theme, tag in (('أسود', 'd-black'), ('نيون', 'e-neon'), ('شتوي', 'f-winter')):
+    tap(theme); time.sleep(3); shot('98' + tag); no_crash(theme)
+    look = sh('shell', f'cat {drive}/ShadowDeck/look.txt').decode().splitlines(); print(theme, look[:3], len(look))
+    if len(look) != 31 or (look[0] == '') != (theme == 'أسود'): raise SystemExit('The theme was not handed over')
+sh('pull', f'/data/data/{PKG}/files/rootfs/home/xuser-1/.cache/wallpaper.bmp', 'winter.bmp'); Image.open('winter.bmp').convert('RGB').save('shots/98g-winter-wallpaper.png')
+tap('مدير المهام'); time.sleep(2); shot('98h-desktop-tasks'); no_crash('task manager'); open_desktop()
+tap('ابدأ'); tap('ثبّت لعبة أو برنامج'); time.sleep(2); shot('98i-choose-setup')
+if not find('Tomb Raider GOTY'): tap('التنزيلات')
+tap('Tomb Raider GOTY'); tap('TombRaider.exe'); wait('خلص التثبيت'); shot('98j-installing'); no_crash('installing')
+print('run.txt:', sh('shell', f'cat {drive}/ShadowDeck/run.txt').decode())
+sh('shell', f"mkdir -p '{drive}/Program Files (x86)/Night Road/redist'")
+for name in ('NightRoad.exe', 'unins000.exe', 'redist/vcredist_x64.exe'): sh('push', 'sample/game.exe', f'{drive}/Program Files (x86)/Night Road/{name}')
+sh('shell', f"chmod -R 777 '{drive}/Program Files (x86)/Night Road'; printf 0 > {drive}/ShadowDeck/run.done; chmod 777 {drive}/ShadowDeck/run.done")
+wait('أي ملف يشغّل اللعبة؟'); shot('98k-found')
+if find('unins000.exe') or find('vcredist_x64.exe'): raise SystemExit('A tool was offered as the game')
+tap('NightRoad.exe'); time.sleep(2); shot('98l-name')
+b = [n for n in nodes() if n[0] in ('موافق', 'OK', 'حسنًا', 'حسناً')]; x = b[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x[3]) // 2)); time.sleep(5); shot('98m-added'); no_crash('added from the desktop')
+entry = [l for l in sh('shell', f"grep -l NightRoad.exe {drive}/users/xuser/Desktop/*.desktop", check=False).decode().splitlines() if l]
+if len(entry) != 1 or 'exePath=C:\\' not in sh('shell', f"cat '{entry[0]}'").decode(): raise SystemExit('The installed game is not in the library: ' + str(entry))
+tap('Tomb Raider GOTY'); time.sleep(10); shot('98n-started-from-desktop'); no_crash('game from the desktop')
+# The classic one can be had back, and lasts until the settings bring the new one again.
+open_desktop(); tap('ابدأ'); tap('الواجهة الكلاسيكية'); time.sleep(2); shot('98o-classic-ask')
+b = [n for n in nodes() if n[0] in ('موافق', 'OK', 'حسنًا', 'حسناً')]; x = b[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x[3]) // 2)); time.sleep(8)
+sh('shell', 'am', 'force-stop', PKG); sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --ez ui_test true'); time.sleep(8); shot('98p-classic'); no_crash('classic desktop')
+if find('ابدأ'): raise SystemExit('The classic desktop still has the new bar')
 print('UI test passed')

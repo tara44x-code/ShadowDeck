@@ -32,7 +32,10 @@ import com.winlator.core.AppUtils;
 import com.winlator.core.Callback;
 import com.winlator.core.LocaleHelper;
 import com.winlator.core.PreloaderDialog;
+import com.winlator.container.ContainerManager;
 import com.winlator.deck.FrozenGame;
+import com.winlator.deck.GameStore;
+import com.winlator.deck.PlayDialog;
 import com.winlator.deck.AboutFragment;
 import com.winlator.deck.AppearanceFragment;
 import com.winlator.deck.LibraryFragment;
@@ -102,7 +105,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             if (savedInstanceState == null) Updater.checkOnStart(this);
             // Chosen while another game had to be closed first.
             Intent next = savedInstanceState == null ? FrozenGame.takeNext(this) : null;
-            if (next != null) startActivity(next);
+            if (next != null) PlayDialog.start(this, next);
 
             int containerId = intent.getIntExtra("container_id", 0);
             String startPath = intent.getStringExtra("start_path");
@@ -182,6 +185,21 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         showFragment(new LibraryFragment());
     }
 
+    private void openDesktop() {
+        if (!isSystemReady()) {
+            AppUtils.showToast(this, R.string.deck_system_not_ready);
+            return;
+        }
+        preloaderDialog.show(R.string.deck_preparing);
+        GameStore.withContainer(this, new ContainerManager(this), (container) -> {
+            preloaderDialog.close();
+            if (container == null) return;
+            Intent intent = new Intent(this, XServerDisplayActivity.class);
+            intent.putExtra("container_id", container.id);
+            FrozenGame.launch(this, intent);
+        });
+    }
+
     public WavesView getWaves() {
         return wavesView;
     }
@@ -249,7 +267,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         // These change files that a frozen game still has open.
         int id = item.getItemId();
-        if ((id == R.id.menu_item_runtimes || id == R.id.menu_item_containers || id == R.id.menu_item_appearance || id == R.id.menu_item_settings) && FrozenGame.blocks(this)) {
+        if ((id == R.id.menu_item_desktop || id == R.id.menu_item_runtimes || id == R.id.menu_item_containers || id == R.id.menu_item_appearance || id == R.id.menu_item_settings) && FrozenGame.blocks(this)) {
             drawerLayout.closeDrawer(GravityCompat.START);
             return false;
         }
@@ -260,6 +278,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 break;
             case R.id.menu_item_runtimes:
                 showFragment(new RuntimesFragment());
+                break;
+            case R.id.menu_item_desktop:
+                openDesktop();
                 break;
             case R.id.menu_item_containers:
                 showFragment(new ContainersFragment());

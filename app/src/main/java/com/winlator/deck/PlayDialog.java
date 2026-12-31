@@ -17,7 +17,7 @@ import java.io.File;
 import java.io.IOException;
 
 /** Asks how to begin: go on where the game was frozen, go back to one of the five places, or simply start. */
-class PlayDialog extends DeckDialog {
+public class PlayDialog extends DeckDialog {
     interface Start {
         /** Starts the game, after closing it first when it is still frozen. */
         void run();
@@ -30,6 +30,15 @@ class PlayDialog extends DeckDialog {
     static boolean isNeeded(MainActivity activity, Shortcut game) {
         if (FrozenGame.is(game) || FrozenGame.isLost(activity, game) || !game.getExtra("crashNote").isEmpty()) return true;
         return GameStore.hasPlaces(activity) && !game.getExtra("askStart").equals("0");
+    }
+
+    /** A game chosen on the Windows desktop, after the app has started anew for it. */
+    public static void start(MainActivity activity, android.content.Intent intent) {
+        String path = intent.getStringExtra("shortcut_path");
+        com.winlator.container.Container container = path != null && intent.getBooleanExtra("from_desktop", false) ? new com.winlator.container.ContainerManager(activity).getContainerById(intent.getIntExtra("container_id", 0)) : null;
+        Shortcut game = container != null ? new Shortcut(container, new java.io.File(path)) : null;
+        if (game != null && isNeeded(activity, game)) new PlayDialog(activity, game, () -> activity.startActivity(intent)).show();
+        else activity.startActivity(intent);
     }
 
     PlayDialog(MainActivity activity, Shortcut game, Start start) {

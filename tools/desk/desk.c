@@ -83,6 +83,11 @@ static int run(void) {
     return 0;
 }
 
+static BOOL CALLBACK repaint(HWND window, LPARAM unused) {
+    if (IsWindowVisible(window) && !IsIconic(window)) RedrawWindow(window, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
+    return TRUE;
+}
+
 static int look(void) {
     WCHAR *text = readFile(FOLDER L"look.txt");
     if (!text) return 1;
@@ -95,6 +100,9 @@ static int look(void) {
     }
     if (count) SetSysColors(count, places, colors);
     SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, wallpaper, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+    /* The new picture is painted over whatever is open. */
+    Sleep(400);
+    EnumWindows(repaint, 0);
     return 0;
 }
 

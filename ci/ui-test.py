@@ -199,6 +199,8 @@ print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c
 def menu(item):
     sh('shell', 'input', 'tap', '40', '80' ); time.sleep(1.5)
     if not find(item): sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5)
+    # The last lines lie below the edge of this small screen.
+    if not find(item): sh('shell', 'input', 'swipe', '200', '720', '200', '420', '400'); time.sleep(1)
     tap(item)
 sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('15-menu')
 tap('Game runtimes'); wait('NVIDIA PhysX'); shot('16-runtimes'); no_crash('runtimes')

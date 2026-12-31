@@ -3,7 +3,7 @@
 set -uo pipefail
 source ci/wine-smoke.sh
 set +e
-W="$ROOT/opt/wine/bin/wine"; export WINEDEBUG=-all
+W="$ROOT/opt/wine/bin/wine"; export WINEDEBUG=err+all,fixme-all
 Xvfb :0 -screen 0 1152x720x24 >/dev/null 2>&1 & sleep 2
 rm -rf "$ROOT/tmp/.X11-unix"; ln -sfn /tmp/.X11-unix "$ROOT/tmp/.X11-unix"
 export DISPLAY=:0
@@ -16,7 +16,7 @@ im.save(p+'/drive_c/wall.bmp')
 PY
 run "$W" reg add 'HKCU\Control Panel\Desktop' /v Wallpaper /d 'C:\wall.bmp' /f
 x86_64-w64-mingw32-gcc -O1 -static ci/lab/min.c -o "$PREFIX/drive_c/min.exe" -lgdi32 || exit 1
-try() { run "$W" explorer "/desktop=$2,1152x720" 'C:\min.exe' $1 >/dev/null 2>&1 & sleep 40; echo "== tree $1"; xwininfo -root -tree | grep -i 'mini\|explorer' | cut -c1-140; for w in $(xdotool search --name MiniTest); do xwininfo -id $w | grep -i 'Map State\|Absolute\|Width\|Height' | tr '\n' ' '; echo; done; run "$ROOT/opt/wine/bin/wineserver" -k; sleep 2; }
+try() { run "$W" explorer "/desktop=$2,1152x720" 'C:\min.exe' $1 >/tmp/out.$1 2>&1 & sleep 25; tail -8 /tmp/out.$1; ps ax -o pid,args | grep -i "min.exe\|explorer" | head; echo "== tree $1"; xwininfo -root -tree | grep -i 'mini\|explorer' | cut -c1-140; for w in $(xdotool search --name MiniTest); do xwininfo -id $w | grep -i 'Map State\|Absolute\|Width\|Height' | tr '\n' ' '; echo; done; run "$ROOT/opt/wine/bin/wineserver" -k; sleep 2; }
 try shell shell; try deck deck
 run "$W" reg add 'HKCU\Control Panel\Desktop\WindowMetrics' /v MinArrange /d 8 /f >/dev/null 2>&1
 try deckreg deck

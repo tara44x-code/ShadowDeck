@@ -278,7 +278,7 @@ public class DesktopShell implements WindowManager.OnWindowModificationListener 
     private void arrange() {
         boolean covered = cover == Cover.FILLED || cover == Cover.GAME;
         boolean tools = !covered || revealed;
-        show(gamesScroll, cover == Cover.NONE);
+        show(gamesScroll, cover == Cover.NONE && !install.isBusy());
         show(status, cover == Cover.NONE);
         show(bar, tools);
         show(side, tools && sideOpen && start == null);
@@ -673,8 +673,8 @@ public class DesktopShell implements WindowManager.OnWindowModificationListener 
                 else new TaskManagerDialog(activity).show();
             }));
             LinearLayout.LayoutParams params = DeckUi.lp(0, dp(82), 1);
-            if (i % 4 > 0) params.leftMargin = dp(10);
-            row.addView(view, params);
+            if (arabic ? i % 4 < 3 : i % 4 > 0) params.leftMargin = dp(10);
+            row.addView(view, arabic ? 0 : i % 4, params);
         }
 
         panel.addView(DeckUi.text(activity, activity.getString(R.string.deck_desk_theme), 15, 0xffc9a6ff, true), DeckUi.fill(activity, 14));
@@ -682,7 +682,8 @@ public class DesktopShell implements WindowManager.OnWindowModificationListener 
 
         LinearLayout last = new LinearLayout(activity);
         TextView classic = pill(activity.getString(R.string.deck_desk_classic), null, TILE, () -> ContentDialog.confirm(activity, activity.getString(R.string.deck_desk_classic_ask), () -> {
-            preferences.edit().putBoolean(ENABLED, false).apply();
+            // Written at once: the app ends right after this.
+            preferences.edit().putBoolean(ENABLED, false).commit();
             restart();
         }));
         TextView leave = pill(activity.getString(R.string.exit), null, 0xff35152c, () -> whenAlone(activity::exitSession));

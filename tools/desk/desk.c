@@ -95,8 +95,6 @@ static int look(void) {
     }
     if (count) SetSysColors(count, places, colors);
     SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, wallpaper, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
-    InvalidateRect(GetDesktopWindow(), NULL, TRUE);
-    RedrawWindow(GetDesktopWindow(), NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
     return 0;
 }
 

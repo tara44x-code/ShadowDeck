@@ -34,4 +34,4 @@ Xvfb :8 -screen 0 800x600x24 +extension DRI3 +extension Present > /tmp/xvfb8 2>&
 zstd -dc $ASSETS/dxwrapper/dxvk-2.4.1.tzst | tar x -C "$PREFIX/drive_c/windows"
 go() { env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDLLOVERRIDES="d3d11,dxgi=n" timeout 60 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "$@"; cat "$PREFIX/drive_c/out.txt"; rm -f "$PREFIX/drive_c/out.txt"; }
 echo "=== TRACE"; WINEDEBUG=+seh,+win,+class go 'C:\d3d-x86_64.exe' 20 0 > /tmp/o 2>&1; grep "^0024" /tmp/o | grep -n -i "seh\|createwindow\|class" | grep -v "RtlVirtualUnwind\|unwind" | tail -45 | cut -c1-230; tail -3 /tmp/o
-echo "=== HANDLER"; export WINEDEBUG=-all,err+all; go explorer /desktop=nogui,800x600 'C:\windows\winhandler.exe' /dir 'C:\' '"d3d-x86_64.exe" 20 0' 2>&1 | tail -5
+echo "=== HANDLER"; export WINEDEBUG=-all,err+all; go explorer /desktop=nogui,800x600 'C:\windows\winhandler.exe' /dir 'C:\' '"d3d-x86_64.exe" 20 0' > /tmp/h 2>&1 & sleep 40; tail -5 /tmp/h; cat "$PREFIX/drive_c/out.txt"; "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wineserver" -k

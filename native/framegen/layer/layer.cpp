@@ -645,6 +645,8 @@ namespace {
         }
 
         try {
+            // Left standing if the driver brings everything down from here on, so that the app can tell.
+            Report::preparing();
             take(*device);
             if (!device->engine) {
                 // Movement is looked for at up to about 800 lines; more costs much and shows little.

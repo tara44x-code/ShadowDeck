@@ -57,4 +57,8 @@ P
 for d in missing text cut other broken; do show $d $T/$d.dll SHADOWDECK_FG=1 SHADOWDECK_FG_ANY=1 -- 60 && both $d && [ "$(purple $d)" = 0 ] && [ -s $T/$d/reason ] || fail "$d library"; done
 show driver $T/stand-in.dll SHADOWDECK_FG=1 -- 60 && both driver && [ "$(purple driver)" = 0 ] && grep -q 'Only the Turnip driver' $T/driver/reason || fail "another driver"
 mv $L $L.away; show gone $T/stand-in.dll SHADOWDECK_FG=1 SHADOWDECK_FG_ANY=1 -- 60 && both gone || fail "a missing layer file"; mv $L.away $L
+# What goes into the app.
+mkdir -p $T/assets; cp $L $F/layer/manifest.json $T/assets/
+{ echo "Frame generation in ShadowDeck contains parts of these projects, both changed:"; echo; echo "lsfg-vk 1.0.0, https://github.com/PancakeTAS/lsfg-vk"; echo; cat $F/lsfg/LICENSE.md; echo; echo "DXVK 2.6.2, https://github.com/doitsujin/dxvk"; echo; cat $F/dxbc/LICENSE; } > $T/assets/LICENSES.txt
+ls -la $T/assets; sha256sum $T/assets/*.so
 echo "Frame generation test passed"

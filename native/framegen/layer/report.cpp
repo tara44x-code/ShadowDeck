@@ -45,6 +45,11 @@ void Report::countGenerated() {
     at(shared->generatedFrames).fetch_add(1, std::memory_order_relaxed);
 }
 
+void Report::preparing() {
+    uint32_t expected = static_cast<uint32_t>(State::Waiting);
+    at(shared->state).compare_exchange_strong(expected, static_cast<uint32_t>(State::Preparing));
+}
+
 void Report::working() {
     at(shared->state).store(static_cast<uint32_t>(State::Working));
 }

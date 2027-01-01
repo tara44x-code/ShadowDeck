@@ -8,7 +8,7 @@ cat > /tmp/d3d.c <<'C'
 #include <windows.h>
 #include <d3d11.h>
 #include <stdio.h>
-int main(int argc,char**argv){int frames=atoi(argv[1]),sync=atoi(argv[2]);
+int main(int argc,char**argv){freopen("C:\\out.txt","w",stdout);setvbuf(stdout,0,_IONBF,0);int frames=atoi(argv[1]),sync=atoi(argv[2]);
 HWND w=CreateWindowA("STATIC","t",WS_POPUP|WS_VISIBLE,0,0,640,400,0,0,0,0);if(!w){printf("window %lu\n",GetLastError());return 3;}
 DXGI_SWAP_CHAIN_DESC d={{640,400,{60,1},DXGI_FORMAT_R8G8B8A8_UNORM},{1,0},DXGI_USAGE_RENDER_TARGET_OUTPUT,2,w,TRUE,DXGI_SWAP_EFFECT_DISCARD};
 IDXGISwapChain*s;ID3D11Device*v;ID3D11DeviceContext*c;HRESULT h=D3D11CreateDeviceAndSwapChain(0,D3D_DRIVER_TYPE_HARDWARE,0,0,0,0,D3D11_SDK_VERSION,&d,&s,&v,0,&c);
@@ -30,11 +30,12 @@ printf("red %d blue %d purple %d other %d\n",n[0],n[1],n[2],n[3]);}
 C
 gcc /tmp/watch.c -o /tmp/watch -lxcb
 mkdir -p $ROOT/tmp; rm -rf $ROOT/tmp/.X11-unix; ln -s /tmp/.X11-unix $ROOT/tmp/.X11-unix; export VK_DRIVER_FILES DISPLAY=:9
+Xvfb :8 -screen 0 800x600x24 +extension DRI3 +extension Present > /tmp/xvfb8 2>&1 & sleep 1; DISPLAY=:8 xdpyinfo | grep -i "dri3\|present\|shm\|randr\|xfixes"; ls $ROOT/usr/lib | grep -i "xcb\|X11\|drm" | tr "\n" " "
 for V in $(ls $ASSETS/dxwrapper | grep -i '^dxvk' | sed 's/.tzst//'); do
  zstd -dc $ASSETS/dxwrapper/$V.tzst | tar x -C "$PREFIX/drive_c/windows"
  for x in x86_64 i686; do for sync in 0 1; do for fg in 0 1; do
   D=/tmp/fg/w-$V-$x-$sync-$fg; mkdir -p $D; /tmp/watch > $D/seen & P=$!
-  env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDEBUG=-all,err+all WINEDLLOVERRIDES="d3d11,dxgi,d3d10core,d3d9=n" DXVK_LOG_LEVEL=info DXVK_LOG_PATH=none $([ $fg = 1 ] && echo SHADOWDECK_FG=1) SHADOWDECK_FG_ANY=1 SHADOWDECK_FG_DIR=$D SHADOWDECK_FG_DLL=/tmp/fg/stand-in.dll VK_ADD_IMPLICIT_LAYER_PATH=/tmp/fg/layer timeout 150 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "C:\\d3d-$x.exe" 90 $sync > $D/out 2>&1
+  env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDEBUG=-all,err+all WINEDLLOVERRIDES="d3d11,dxgi,d3d10core,d3d9=n" DXVK_LOG_LEVEL=info DXVK_LOG_PATH=none $([ $fg = 1 ] && echo SHADOWDECK_FG=1) SHADOWDECK_FG_ANY=1 SHADOWDECK_FG_DIR=$D SHADOWDECK_FG_DLL=/tmp/fg/stand-in.dll VK_ADD_IMPLICIT_LAYER_PATH=/tmp/fg/layer timeout 150 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" explorer /desktop=nogui,800x600 "C:\\d3d-$x.exe" 90 $sync > $D/out 2>&1; cat "$PREFIX/drive_c/out.txt" >> $D/out; rm -f "$PREFIX/drive_c/out.txt"
   c=$?; kill $P; wait $P 2>/dev/null; echo "=== $V $x sync=$sync fg=$fg exit $c: $(grep presented $D/out | tr -d '\r') | $(cat $D/seen) | $([ -f $D/state ] && python3 -c "import struct;print('state %d real %d generated %d' % struct.unpack('<4xIQQ',open('$D/state','rb').read()))") $(cat $D/reason 2>/dev/null)"
   grep -q presented $D/out || tail -12 $D/out | cut -c1-300
  done; done; done; done

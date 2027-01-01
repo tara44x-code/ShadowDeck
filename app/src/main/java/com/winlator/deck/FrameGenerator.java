@@ -1,0 +1,278 @@
+package com.winlator.deck;
+
+import android.util.Log;
+
+import com.winlator.core.GPUHelper;
+import com.winlator.renderer.GPUImage;
+import com.winlator.renderer.Texture;
+import com.winlator.xserver.Drawable;
+import com.winlator.xserver.Window;
+import com.winlator.xserver.XLock;
+import com.winlator.xserver.XServer;
+
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Stands between the game's finished frames and the window they appear in, and adds one made by libbloodframe.so
+ * between every two. The game's own thread is never held up: it gets its buffer back as quickly as without this, and
+ * when generation cannot keep up, the real frame is shown at once.
+ */
+public class FrameGenerator {
+    public static final int WAITING = 0, PREPARING = 1, WORKING = 2, FAILED = 3, STOPPED = 4;
+    public static final int MODEL_LSFG3 = 0, MODEL_LSFG4 = 2;
+    private static final int GENERATED = 2, SMALLEST = 200, LONGEST_WAIT = 60, MOST_ERRORS = 3;
+    private static final long SECOND = 1000000000L;
+    private final XServer xServer;
+    private final String library, dll;
+    private final int model;
+    private final float flow;
+    private final Runnable onBegin;
+    private final ScheduledExecutorService screen;
+    private final FramePacer pacer = new FramePacer();
+
+    private volatile int state = WAITING;
+    private volatile String reason = "", engine = "";
+    private volatile long realFrames, generatedFrames, lateFrames, lastGenerated;
+    private long pointer;
+    private int errors;
+
+    // Only touched where the game's frames arrive.
+    private Window window;
+    private long windowSeen;
+    private int slot;
+    private boolean gap;
+    /** Set while the last frame is still on its way, which also means that its picture is in use. */
+    private volatile boolean busy;
+    /** The latest real frame. Written and compared under the picture's lock, so that an older one never lands on top. */
+    private volatile long newest;
+    private volatile int readyWidth, readyHeight, askedWidth, askedHeight;
+
+    public FrameGenerator(XServer xServer, String library, String dll, int model, Runnable onBegin) {
+        this.xServer = xServer;
+        this.library = library;
+        this.dll = dll;
+        this.model = model;
+        this.onBegin = onBegin;
+        // How finely movement is looked for. Model 4 costs about twice as much.
+        flow = model == MODEL_LSFG4 ? 0.5f : 0.7f;
+        screen = Executors.newSingleThreadScheduledExecutor((task) -> new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);
+            task.run();
+        }, "FrameGenerator"));
+        screen.execute(() -> GPUHelper.createOffscreenEGLContext(true));
+    }
+
+    public int state() {
+        return state;
+    }
+
+    /** Empty when nothing went wrong. */
+    public String reason() {
+        return reason;
+    }
+
+    /** What the engine says about itself, for the log. */
+    public String engine() {
+        return engine;
+    }
+
+    public long realFrames() {
+        return realFrames;
+    }
+
+    public long generatedFrames() {
+        return generatedFrames;
+    }
+
+    /** Real frames that were shown alone because the generated one before them was not ready. */
+    public long lateFrames() {
+        return lateFrames;
+    }
+
+    public boolean isActive(long now) {
+        return state == WORKING && lastGenerated != 0 && now - lastGenerated < SECOND;
+    }
+
+    /**
+     * Called with a context and the locks of the X server, for every frame of every window.
+     * @return false when the frame is to be shown the usual way
+     */
+    public boolean present(Window window, Drawable content, Texture frame) {
+        if (state >= FAILED || !(frame instanceof GPUImage) || Math.min(content.width, content.height) < SMALLEST) return false;
+        long now = System.nanoTime();
+        if (window != this.window) {
+            // One window at a time. Launchers and videos before the game have their own, so the newest takes over from a silent one.
+            if (this.window != null && now - windowSeen < SECOND) return false;
+            this.window = window;
+            gap = true;
+        }
+        windowSeen = now;
+        newest = ++realFrames;
+
+        if (readyWidth != content.width || readyHeight != content.height) {
+            prepare(content.width, content.height);
+            return false;
+        }
+        if (busy) {
+            lateFrames++;
+            gap = true;
+            pacer.arrived(now);
+            return false;
+        }
+
+        if (!frame.isAllocated()) frame.allocateTexture(content.width, content.height, null);
+        GPUImage.createOrObtain(xServer, content, false, true);
+        int taken = take(pointer, frame.getTextureId(), slot);
+        if (taken == -2) {
+            fail("The game's picture cannot be read");
+            return false;
+        }
+        pacer.arrived(now);
+        final int current = slot;
+        final boolean make = !gap;
+        final long number = newest;
+        slot ^= 1;
+        gap = false;
+        busy = true;
+        screen.execute(() -> generate(window, number, current, taken, make, now));
+        return true;
+    }
+
+    private void prepare(final int width, final int height) {
+        if (askedWidth == width && askedHeight == height) return;
+        askedWidth = width;
+        askedHeight = height;
+        readyWidth = readyHeight = 0;
+        screen.execute(() -> {
+            if (state >= FAILED || askedWidth != width || askedHeight != height) return;
+            state = PREPARING;
+            onBegin.run();
+            String[] text = {""};
+            try {
+                if (pointer == 0) pointer = create(library, dll, model, flow, text);
+                if (pointer == 0 || !resize(pointer, width, height, text)) {
+                    fail(text[0]);
+                    return;
+                }
+            }
+            catch (LinkageError e) {
+                fail(String.valueOf(e.getMessage()));
+                return;
+            }
+            engine = text[0];
+            slot = 0;
+            gap = true;
+            state = WORKING;
+            readyHeight = height;
+            readyWidth = width;
+        });
+    }
+
+    /** The first frame after a gap only tells the engine where things are; there is nothing before it to go between. */
+    private void generate(Window window, long number, int current, int taken, boolean make, long arrival) {
+        if (pointer == 0) return;
+        int[] files = {-1, -1};
+        String[] text = {""};
+        boolean success = false;
+        try {
+            success = generate(pointer, taken, make, files, text);
+            if (!success) Log.e("ShadowDeck", "Frame generation: "+text[0]);
+            long shown = 0;
+            if (success && make && waitFor(files[0], LONGEST_WAIT)) {
+                if (show(window, number, GENERATED)) {
+                    shown = lastGenerated = System.nanoTime();
+                    generatedFrames++;
+                }
+            }
+            else if (success && make) success = false;
+            final int done = files[1];
+            long delay = shown != 0 ? pacer.realTime(arrival, shown) - System.nanoTime() : 0;
+            screen.schedule(() -> finish(window, number, current, done), Math.max(0, delay), TimeUnit.NANOSECONDS);
+        }
+        catch (RuntimeException e) {
+            Log.e("ShadowDeck", "Frame generation", e);
+            busy = false;
+        }
+        if (success) errors = 0;
+        else if (++errors >= MOST_ERRORS) fail(text[0].isEmpty() ? "The graphics chip takes too long" : text[0]);
+    }
+
+    private void finish(Window window, long number, int current, int done) {
+        try {
+            show(window, number, current);
+            waitFor(done, LONGEST_WAIT * 10);
+        }
+        catch (RuntimeException e) {
+            Log.e("ShadowDeck", "Frame generation", e);
+        }
+        busy = false;
+    }
+
+    /** @return false when the next real frame has overtaken this one, or the window is gone */
+    private boolean show(Window window, long number, int image) {
+        int drawn;
+        Drawable content;
+        // Only the handing over happens under the locks. The game's requests need them too and must not wait for the chip.
+        try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
+            content = window.getContent();
+            if (xServer.windowManager.getWindow(window.id) != window || content.width != readyWidth || content.height != readyHeight) return false;
+            synchronized (content.renderLock) {
+                if (number != newest || pointer == 0) return false;
+                GPUImage target = GPUImage.createOrObtain(xServer, content, false, true);
+                if (!target.isAllocated()) target.allocateTexture(content.width, content.height, null);
+                drawn = show(pointer, image, target.getTextureId());
+            }
+        }
+        if (drawn == -2) {
+            fail("The window's picture cannot be drawn to");
+            return false;
+        }
+        waitFor(drawn, LONGEST_WAIT);
+        content.forceUpdate();
+        return true;
+    }
+
+    /** Has to happen before the app exits: the engine would otherwise be taken down after the graphics driver, and crash. */
+    public void stop() {
+        if (state == STOPPED) return;
+        state = STOPPED;
+        screen.execute(() -> {
+            long engine;
+            // A frame of the game may be in the middle of being taken.
+            try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
+                engine = pointer;
+                pointer = 0;
+            }
+            if (engine != 0) destroy(engine);
+        });
+        screen.shutdown();
+        try {
+            screen.awaitTermination(3, TimeUnit.SECONDS);
+        }
+        catch (InterruptedException e) {}
+    }
+
+    /** From here on every frame goes the usual way. */
+    private void fail(String text) {
+        if (state >= FAILED) return;
+        reason = text.isEmpty() ? "Unknown error" : text;
+        state = FAILED;
+        Log.e("ShadowDeck", "Frame generation is off: "+reason);
+    }
+
+    private static native long create(String library, String dll, int model, float flow, String[] result);
+
+    private static native boolean resize(long pointer, int width, int height, String[] result);
+
+    private static native void destroy(long pointer);
+
+    private static native int take(long pointer, int texture, int slot);
+
+    private static native boolean generate(long pointer, int taken, boolean make, int[] files, String[] result);
+
+    private static native int show(long pointer, int image, int texture);
+
+    private static native boolean waitFor(int fd, int milliseconds);
+}

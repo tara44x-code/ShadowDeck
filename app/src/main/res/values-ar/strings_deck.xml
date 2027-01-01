@@ -383,6 +383,9 @@
     <string name="deck_lossless_unreadable">لا يمكن قراءة الملف.</string>
     <string name="deck_lossless_not_library">هذا ليس ملف DLL صحيحًا.</string>
     <string name="deck_lossless_not_lossless">هذا ملف DLL لكنه ليس Lossless.dll.</string>
-    <string name="deck_lossless_other_version">هذه نسخة من Lossless.dll لا تحتوي نموذج توليد الفريمات المطلوب (3.1). جرّب نسخة ثانية.</string>
+    <string name="deck_lossless_other_version">هذه نسخة من Lossless.dll لا تحتوي نموذج توليد فريمات يعرفه التطبيق (3.1 أو 4.0). جرّب نسخة ثانية.</string>
     <string name="deck_lossless_delete_ask">هل تحذف نسخة Lossless.dll من داخل التطبيق؟ ملفك الأصلي يبقى. بعدها يتوقف توليد الفريمات في كل الألعاب.</string>
+    <string name="deck_lossless_light">النموذج 3.1 الخفيف</string>
+    <string name="deck_lossless_heavy">النموذج 4.0. يكلّف معالج الرسوم أكثر بوضوح من 3.1، ومع ملف من إصدار Lossless Scaling أقدم من 3.3 يُستخدم النموذج الأخف.</string>
+    <string name="deck_lossless_old">النموذج 3.1 الخفيف بشيدرات مترجمة. على بعض معالجات Adreno 800 قد تظهر الصورة مزدوجة.</string>
 </resources>

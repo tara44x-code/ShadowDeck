@@ -383,6 +383,9 @@
     <string name="deck_lossless_unreadable">The file cannot be read.</string>
     <string name="deck_lossless_not_library">This is not a valid DLL file.</string>
     <string name="deck_lossless_not_lossless">This is a DLL file, but not Lossless.dll.</string>
-    <string name="deck_lossless_other_version">This is a version of Lossless.dll without the frame generation model that is needed (3.1). Try another version.</string>
+    <string name="deck_lossless_other_version">This is a version of Lossless.dll without a frame generation model this app knows (3.1 or 4.0). Try another version.</string>
     <string name="deck_lossless_delete_ask">Delete the copy of Lossless.dll inside the app? Your own file stays. Frame generation will then be off for all games.</string>
+    <string name="deck_lossless_light">Model 3.1, light</string>
+    <string name="deck_lossless_heavy">Model 4.0. It costs the graphics chip clearly more than 3.1: with the file of a Lossless Scaling version before 3.3 the lighter model is used.</string>
+    <string name="deck_lossless_old">Model 3.1, light, translated shaders. On some Adreno 800 chips pictures may appear doubled.</string>
 </resources>

@@ -1,0 +1,31 @@
+// Bloodframe experimental motion estimator, independently implemented (MIT).
+// Guidance for one output time, in the layout the released V1.34 transport shader reads: eight planes
+// of grid cells, two sets of two backward-warp vectors (to the previous and to the current frame, in
+// grid cells). Planes 0-3 are for pixels of a static overlay (the motion of what is behind it), 4-7 for
+// every other pixel. Bloodframe has one motion field, so both sets are the same. The shader weighs the
+// two samples itself: the visibility logit of V1.24 is gone.
+#version 450
+#extension GL_GOOGLE_include_directive : require
+#include "precision.glsl"
+layout(local_size_x=8, local_size_y=8) in;
+layout(binding=1) uniform sampler2D flowField;
+layout(binding=4, std430) writeonly buffer Guide { float guide[]; };
+void main() {
+    ivec2 cell=ivec2(gl_GlobalInvocationID.xy);
+    if(any(greaterThanEqual(cell,p.grid))) return;
+    int stride=p.grid.x*p.grid.y, index=cell.y*p.grid.x+cell.x;
+    vec2 d=vec2(0);
+    if(p.mode==0) {
+        vec2 cellUv=1.0/vec2(p.grid);
+        vec2 uv=(vec2(cell)+0.5)*cellUv;
+        // The field is anchored at the middle of the pair; follow the vector to this output time.
+        d=textureLod(flowField,uv,0).xy;
+        uv-=(p.time-0.5)*d*cellUv;
+        d=textureLod(flowField,uv,0).xy;
+    }
+    vec2 a=-p.time*d, b=(1.0-p.time)*d;
+    for(int set=0;set<8;set+=4) {
+        guide[set*stride+index]=a.x; guide[(set+1)*stride+index]=a.y;
+        guide[(set+2)*stride+index]=b.x; guide[(set+3)*stride+index]=b.y;
+    }
+}

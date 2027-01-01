@@ -80,7 +80,7 @@ public class GameSettingsDialog extends DeckDialog {
             syncChips();
         });
         section(R.string.deck_fps_limit, R.string.deck_fps_limit_hint, fpsChips);
-        frameGeneration();
+        if (FrameGen.isOffered()) frameGeneration();
     }
 
     private void frameGeneration() {
@@ -99,7 +99,7 @@ public class GameSettingsDialog extends DeckDialog {
             content.addView(DeckUi.text(context, context.getString(obstacle), 13, DeckUi.DANGER, false), DeckUi.fill(context, 6));
         }
         else if (!shortcut.getExtra(FrameGen.NOTE).isEmpty()) {
-            content.addView(DeckUi.text(context, context.getString(R.string.deck_framegen_last_time, shortcut.getExtra(FrameGen.NOTE)), 13, DeckUi.DANGER, false), DeckUi.fill(context, 6));
+            content.addView(DeckUi.text(context, FrameGen.isOn(shortcut) ? context.getString(R.string.deck_framegen_last_time, shortcut.getExtra(FrameGen.NOTE)) : shortcut.getExtra(FrameGen.NOTE), 13, DeckUi.DANGER, false), DeckUi.fill(context, 6));
         }
         section(R.string.deck_framegen, R.string.deck_framegen_hint, content);
     }

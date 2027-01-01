@@ -70,7 +70,7 @@ import com.winlator.deck.GameStore;
 import com.winlator.deck.GyroController;
 import com.winlator.deck.GyroSettings;
 import com.winlator.deck.FrameGen;
-import com.winlator.deck.FrameGenState;
+import com.winlator.deck.FrameGenerator;
 import com.winlator.deck.FrameGenWatch;
 import com.winlator.deck.PerfMeter;
 import com.winlator.deck.PointerShapes;
@@ -425,6 +425,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     @Override
     protected void onDestroy() {
+        stopFrameGen();
         if (controllerWatcher != null) controllerWatcher.stop();
         if (gyroController != null) gyroController.stop();
         if (perfMeter != null) perfMeter.stop();
@@ -581,6 +582,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     public void leave() {
+        stopFrameGen();
         if (sessionLog != null) sessionLog.close();
         if (trainerSynced) TrainerStore.saveReport(shortcut);
         winHandler.stop();
@@ -754,14 +756,21 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         wincomponents = null;
     }
 
+    private void stopFrameGen() {
+        FrameGenerator generator = xServer != null ? xServer.frameGenerator : null;
+        if (generator == null) return;
+        xServer.frameGenerator = null;
+        generator.stop();
+    }
+
     /** Nothing at all happens here for games that have it switched off. */
     private void startFrameGen() {
-        if (!FrameGen.isOn(shortcut)) return;
-        FrameGenState state = FrameGen.prepare(this, shortcut, envVars);
+        if (!FrameGen.isOn(shortcut) || !FrameGen.isOffered()) return;
+        FrameGenerator state = FrameGen.prepare(this, shortcut, xServer);
         String note = shortcut.getExtra(FrameGen.NOTE);
-        if (sessionLog != null) sessionLog.call(state != null ? "Frame generation 2x: layer added" : "Frame generation 2x not started: "+note);
+        if (sessionLog != null) sessionLog.call(state != null ? "Frame generation 2x: on, starts with the first picture" : "Frame generation 2x not started: "+note);
         if (state == null) AppUtils.showToast(this, getString(R.string.deck_framegen_failed, note));
-        xServer.frameGen = state;
+        xServer.frameGenerator = state;
         if (state == null) return;
         runOnUiThread(() -> {
             perfMeter.setFrameGen(state);
@@ -940,7 +949,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private void applyRefreshRate(int fps) {
         Display display = getWindowManager().getDefaultDisplay();
         // With generation twice as many frames reach the screen, as long as it can show that many.
-        Display.Mode best = xServer.frameGen != null && fps > 0 ? findMode(display, fps * 2) : null;
+        Display.Mode best = xServer.frameGenerator != null && fps > 0 ? findMode(display, fps * 2) : null;
         if (best == null) best = findMode(display, fps);
         android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
         params.preferredDisplayModeId = best != null ? best.getModeId() : 0;

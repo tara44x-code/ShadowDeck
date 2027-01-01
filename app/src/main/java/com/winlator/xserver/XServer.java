@@ -30,7 +30,7 @@ public class XServer {
     /** Frames per second, 0 for none. Read for every presented frame, so it can change while a game runs. */
     public volatile int frameLimit = 0;
     /** Null unless the running game was started with frame generation. */
-    public volatile com.winlator.deck.FrameGenState frameGen;
+    public volatile com.winlator.deck.FrameGenerator frameGenerator;
     private final Extension[] extensions;
     public final ScreenInfo screenInfo;
     public final PixmapManager pixmapManager;

@@ -438,7 +438,7 @@ sh('shell', 'am', 'force-stop', PKG)
 
 
 # Frame generation. The real Lossless.dll is never part of a test: this one is made here and only has the same outline.
-sys.path.insert(0, 'native/framegen/test'); import stubs
+sys.path.insert(0, 'ci/framegen'); import stubs
 good = stubs.library({n: b'DXBC' + bytes(60) for n in stubs.SHAPES})
 wrong = {'text.dll': b'This is a text with another name.\n' * 40, 'other.dll': stubs.library({1: b'picture' * 9}), 'older.dll': stubs.library({n: b'DXBC' + bytes(60) for n in stubs.SHAPES if n < 300}), 'cut.dll': good[:900]}
 for name, data in {'Lossless.dll': good, **wrong}.items():
@@ -451,7 +451,7 @@ def page(): tap('Settings'); wait('Performance mode'); scroll_to('Frame generati
 def held_file(): return sh('shell', f'ls {FG}; md5sum {FG}/Lossless.dll', check=False).decode().split()
 start(); page(); wait('This device is not supported', exact=False); shot('fg1-no-gpu'); tap('2x'); assert value('frameGen') == '', 'switched on without support'; tap('Close')
 menu('Settings'); scroll_to('Choose Lossless.dll'); wait('No file chosen'); shot('fg2-settings')
-for name, why in (('text.dll', 'This is not a valid DLL file.'), ('other.dll', 'This is a DLL file, but not Lossless.dll.'), ('older.dll', 'without the frame generation model'), ('cut.dll', 'This is')):
+for name, why in (('text.dll', 'This is not a valid DLL file.'), ('other.dll', 'This is a DLL file, but not Lossless.dll.'), ('older.dll', 'without a frame generation model'), ('cut.dll', 'This is')):
     scroll_to('Choose Lossless.dll'); tap('Choose Lossless.dll'); choose_file(name); wait(why, 30, exact=False); shot('fg3-' + name); tap('OK'); time.sleep(1); wait('No file chosen')
     left = held_file(); print(name, 'left behind:', left); assert not any('ossless' in x for x in left), 'a refused file was kept'
 tap('Choose Lossless.dll'); choose_file('Lossless.dll'); wait('Lossless.dll is ready', 30, exact=False); time.sleep(4); shot('fg4-ready'); no_crash('right file')
@@ -466,27 +466,25 @@ start(); page(); wait('Only works with the Turnip', exact=False); shot('fg5-no-d
 sh('shell', 'am', 'force-stop', PKG); change(DESK, '^graphicsDriver=.*', 'graphicsDriver=turnip,gladio'); start(); page()
 if find('Only works with', exact=False): raise SystemExit('Turnip was not recognised')
 shot('fg6-possible'); assert value('frameGen') == '', 'it must be off by default'
-# Off: nothing of it may be near the game.
-tap('Close'); overlay('fg7-off'); print('off:', held_file()); assert not any(x in ('layer', 'run') for x in held_file()), 'prepared although it is off'
+LOG = '"/sdcard/Download/ShadowDeck/Logs/Darksiders II Deathinitive Edition.framegen.txt"'
+tap('Close'); overlay('fg7-off'); tap('Quick menu'); wait('Measure for one minute'); assert not find('Frame generation 2x', exact=False), 'something is there although it is off'; assert value('frameGenTrial') == ''
 start(); page(); tap('2x'); time.sleep(1); assert value('frameGen') == 'frameGen=2', 'not saved: ' + value('frameGen'); shot('fg8-on'); tap('Close')
-state = lambda: sh('shell', f'od -An -tu4 -w24 {FG}/run/state', check=False).decode().split()
-def report(number, real, made):
-    import struct; open('state', 'wb').write(struct.pack('<IIQQ', 0x31474653, number, real, made)); sh('push', 'state', '/data/local/tmp/state'); sh('shell', f'cat /data/local/tmp/state | dd of={FG}/run/state conv=notrunc 2>/dev/null')
-overlay('fg9-on'); files = held_file(); print('on:', files, sh('shell', f'ls -la {FG}/layer {FG}/run').decode(), state()); assert 'layer' in files and len(state()) == 6 and value('frameGenTrial') == 'frameGenTrial=1'
-tap('Quick menu'); wait('Frame generation 2x is waiting for the game'); shot('fg10-waiting'); tap('Quick menu'); time.sleep(1)
-# As if the layer had counted frames, then as if it had failed.
-for i in range(6): report(1, 100 + i * 40, 97 + i * 40); time.sleep(.3)
-sh('shell', f'echo -n "A made-up reason" > {FG}/run/reason'); report(2, 400, 300); time.sleep(10); shot('fg11-failed')
-log = sh('shell', 'cat "/sdcard/Download/ShadowDeck/Logs/Darksiders II Deathinitive Edition.framegen.txt"', check=False).decode(); print(log); assert 'A made-up reason' in log, 'the reason is not in the log'
-tap('Quick menu'); wait('the game runs without it: A made-up reason', exact=False); shot('fg12-failed-menu'); no_crash('layer failed'); start(); page(); wait('Last time: A made-up reason', exact=False); shot('fg13-last-time'); assert value('frameGen') == 'frameGen=2'; tap('Close')
+overlay('fg9-on'); tap('Quick menu'); wait('Frame generation 2x is waiting for the game'); shot('fg10-waiting'); no_crash('engine waiting')
+# Leaving a game with it switched on must end cleanly.
+tap('Quick menu'); time.sleep(1); sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(1.5)
+for _ in range(4):
+    if find('Exit'): break
+    sh('shell', 'input', 'swipe', '200', '700', '200', '300', '400'); time.sleep(1)
+tap('Exit'); tap('Close the game'); wait('Games: 1', 60); no_crash('leaving')
 # The tablet or the app goes down right after the start: off for this game at the next one, with the reason.
-overlay('fg14'); report(3, 0, 0); pid = sh('shell', 'pidof', PKG).decode().strip(); sh('shell', f'kill -9 {pid}'); time.sleep(3); print('after the crash:', value('frameGenTrial')); assert value('frameGenTrial') == 'frameGenTrial=1'
+sh('shell', 'am', 'force-stop', PKG); sh('shell', f"sed -i 's/^frameGen=2/frameGen=2\\nframeGenTrial=1/' {DESK}"); assert value('frameGenTrial') == 'frameGenTrial=1'
 overlay('fg15-after-crash'); assert value('frameGen') == '' and 'within the first minute' in value('frameGenNote'), value('frameGenNote'); no_crash('after a crash')
+log = sh('shell', 'cat ' + LOG, check=False).decode(); print(log); assert 'within the first minute' in log, 'the reason is not in the log'
 start(); page(); wait('within the first minute', exact=False); shot('fg16-switched-off'); tap('2x'); time.sleep(1); assert value('frameGen') == 'frameGen=2' and value('frameGenNote') == ''; tap('Close')
 # Deleting the file switches it off everywhere.
 menu('Settings'); scroll_to('Delete the file'); tap('Delete the file'); wait('OK'); shot('fg17-delete'); tap('OK'); wait('No file chosen'); print('deleted:', held_file()); assert not any('ossless' in x for x in held_file()), 'not deleted'
 menu('Library'); wait('Games: 1'); page(); wait('Choose Lossless.dll in the app settings first', exact=False); shot('fg18-no-file'); tap('Close')
-sh('shell', f'rm -rf {FG}/run {FG}/layer'); overlay('fg19-no-file'); assert not any(x in ('layer', 'run') for x in held_file()), 'started without the file'; no_crash('no file')
+overlay('fg19-no-file'); log = sh('shell', 'cat ' + LOG).decode(); print(log); assert 'Choose Lossless.dll in the app settings first' in log.splitlines()[-1], 'the reason is not in the log'; no_crash('no file')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', f"sed -i '/^frameGen/d; /^graphicsDriver=/d' {DESK}")
 if driver: sh('shell', f"sed -i 's/^hudMode=/{driver}\\nhudMode=/' {DESK}")
 change(PREFS, '<string name="gpu_renderer">.*</string>', kept)

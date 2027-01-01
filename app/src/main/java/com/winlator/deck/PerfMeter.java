@@ -33,7 +33,7 @@ public class PerfMeter {
     private ArrayList<Float> samples;
     private ArrayList<Integer> gpuSamples;
     private StringBuilder csv;
-    private FrameGenState frameGen;
+    private FrameGenerator frameGen;
     private long realBefore;
     private float shownSum;
     private boolean generated;
@@ -60,7 +60,7 @@ public class PerfMeter {
     }
 
     /** The numbers above are about the frames the game makes; with generation the screen shows more than those. */
-    public void setFrameGen(FrameGenState frameGen) {
+    public void setFrameGen(FrameGenerator frameGen) {
         this.frameGen = frameGen;
     }
 

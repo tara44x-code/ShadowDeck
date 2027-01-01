@@ -149,31 +149,34 @@ public class DeckTest {
 
     @Test
     public void generatedFramesGetTheirHalf() {
-        // 40 real frames a second: each time a generated one and, a moment later, the real one.
+        // 40 real frames a second, each generated one ready 5 ms after its real one has come.
         FramePacer pacer = new FramePacer();
-        long ms = 1000000, frame = 25 * ms, before = 0;
+        long ms = 1000000, before = 0, now = 1000 * ms;
         for (int i = 1; i <= 200; i++) {
-            long now = 1000 * ms + i * frame, generated = pacer.next(now), real = pacer.next(now + 100000);
-            assertTrue(generated >= now && real > generated);
-            if (i > 20) {
-                assertTrue("generated too late: " + (generated - now), generated - now < ms);
-                assertEquals(12.0, (real - generated) / (double)ms, 0.6);
-                assertEquals(13.0, (generated - before) / (double)ms, 0.9);
+            now += 25 * ms;
+            pacer.arrived(now);
+            long generated = now + 5 * ms, real = pacer.realTime(now, generated);
+            if (i > 2) {
+                assertEquals(12.0, (real - generated) / (double)ms, 0.3);
+                assertEquals(13.0, (generated - before) / (double)ms, 0.3);
             }
             before = real;
         }
-        // Nothing queues up when the game suddenly runs twice as fast, and nothing waits long when it halts.
-        long start = 1000 * ms + 200 * frame, last = 0;
-        for (int i = 1; i <= 200; i++) {
-            long now = start + i * frame / 2;
-            pacer.next(now);
-            last = pacer.next(now + 100000) - now;
-            assertTrue("waits " + last, last <= 50 * ms + 100000);
+        // The chip needs most of the time: the real frame still leaves before the next one comes.
+        pacer.arrived(now += 25 * ms);
+        assertTrue(pacer.realTime(now, now + 18 * ms) < now + 25 * ms);
+        // Twice as fast all at once: soon back to even halves, and never late for the next.
+        for (int i = 1; i <= 60; i++) {
+            pacer.arrived(now += 25 * ms / 2);
+            long real = pacer.realTime(now, now + 2 * ms);
+            assertTrue(real > now + 2 * ms && real - now <= 15 * ms);
+            if (i == 60) assertEquals(6.0, (real - now - 2 * ms) / (double)ms, 0.3);
         }
-        assertEquals(6.0, last / (double)ms, 0.6);
-        long later = start + 900 * frame;
-        assertEquals(later, pacer.next(later));
-        for (int i = 1; i < 50; i++) assertTrue(pacer.next(later + i * 200 * ms) - (later + i * 200 * ms) <= 50 * ms);
+        // After a pause nothing is known, so nothing waits. A very slow game does not wait long either.
+        pacer.arrived(now += 2000 * ms);
+        assertTrue(pacer.realTime(now, now + ms) <= now + 2 * ms);
+        for (int i = 0; i < 20; i++) pacer.arrived(now += 200 * ms);
+        assertTrue(pacer.realTime(now, now + ms) <= now + 51 * ms);
     }
 
     @Test
@@ -215,16 +218,20 @@ public class DeckTest {
         }
     }
 
+    private static int[] numbers(int from, int to) {
+        int[] result = new int[to - from + 1];
+        for (int i = 0; i < result.length; i++) result[i] = from + i;
+        return result;
+    }
+
     @Test
     public void losslessFileIsLookedAt() throws Exception {
-        int[] all = new int[25], older = new int[24];
-        all[0] = 255;
-        all[1] = 256;
-        for (int i = 2; i < 25; i++) all[i] = 278 + i;
-        System.arraycopy(all, 0, older, 0, 24);
+        int[] all = numbers(255, 302);
         byte[] good = library(0x2022, "DXBC", all);
         assertEquals(LosslessFile.Check.OK, look(good));
-        assertEquals(LosslessFile.Check.OTHER_VERSION, look(library(0x2022, "DXBC", older)));
+        assertEquals(LosslessFile.Check.OTHER_VERSION, look(library(0x2022, "DXBC", numbers(255, 301))));
+        assertEquals(LosslessFile.Check.OK, look(library(0x2022, "DXBC", numbers(401, 432))));
+        assertEquals(LosslessFile.Check.OTHER_VERSION, look(library(0x2022, "DXBC", numbers(401, 431))));
         assertEquals(LosslessFile.Check.NOT_LOSSLESS, look(library(0x2022, "PNG!", all)));
         assertEquals(LosslessFile.Check.NOT_LOSSLESS, look(library(0x2022, "DXBC", 1, 2, 3)));
         // A program instead of a library.
@@ -236,36 +243,17 @@ public class DeckTest {
         java.util.Random random = new java.util.Random(7);
         for (int i = 0; i < 400; i++) {
             byte[] odd = good.clone();
-            for (int j = 0; j < 4; j++) odd[random.nextInt(1600)] = (byte)random.nextInt();
+            for (int j = 0; j < 4; j++) odd[random.nextInt(2800)] = (byte)random.nextInt();
             look(odd);
         }
+        LosslessFile.Content content = new LosslessFile.Content();
+        // Translated shaders are the last choice, ready-made ones of model 3.1 the first.
+        assertEquals(FrameGenerator.MODEL_LSFG3, FrameGen.model(content));
+        content.model4 = true;
+        assertEquals(FrameGenerator.MODEL_LSFG4, FrameGen.model(content));
+        content.ready = true;
+        assertEquals(FrameGenerator.MODEL_LSFG3, FrameGen.model(content));
         assertEquals(LosslessFile.Check.UNREADABLE, LosslessFile.check(new File("/nowhere/Lossless.dll")));
-    }
-
-    @Test
-    public void layerReportIsUnderstood() throws Exception {
-        File folder = java.nio.file.Files.createTempDirectory("framegen").toFile();
-        java.nio.file.Files.write(new File(folder, "reason").toPath(), "old".getBytes());
-        FrameGenState state = new FrameGenState(folder);
-        long second = 1000000000L;
-        assertEquals("", state.reason());
-        assertEquals(FrameGenState.WAITING, state.state());
-        assertFalse(state.isActive(5 * second) || state.hasBegun() || FrameGenState.hadBegun(folder));
-        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(new File(folder, "state"), "rw")) {
-            java.nio.ByteBuffer layer = file.getChannel().map(java.nio.channels.FileChannel.MapMode.READ_WRITE, 0, 24).order(java.nio.ByteOrder.LITTLE_ENDIAN);
-            layer.putInt(0, 0x31474653).putInt(4, 3);
-            assertTrue(state.hasBegun() && FrameGenState.hadBegun(folder));
-            layer.putInt(4, 1).putLong(8, 12).putLong(16, 9);
-            assertTrue(state.isActive(6 * second) && state.isActive(6 * second + second / 2));
-            assertEquals(12, state.realFrames());
-            // No new generated frames: normal counting again.
-            assertFalse(state.isActive(8 * second));
-            layer.putInt(4, 2);
-            assertEquals(FrameGenState.FAILED, state.state());
-            assertFalse(FrameGenState.hadBegun(folder));
-        }
-        new File(folder, "state").delete();
-        folder.delete();
     }
 
     @Test

@@ -115,10 +115,14 @@ public class SettingsFragment extends Fragment {
 
     /** The file counts as soon as it is chosen, without the save button. */
     private void setupLossless(View view) {
+        if (!FrameGen.isOffered()) {
+            view.findViewById(R.id.FLFrameGen).setVisibility(View.GONE);
+            return;
+        }
         final Context context = getContext();
         boolean ready = LosslessFile.isReady(context);
         TextView state = view.findViewById(R.id.TVLosslessState);
-        state.setText(ready ? context.getString(R.string.deck_lossless_ready)+" ("+StringUtils.formatBytes(LosslessFile.file(context).length())+")" : context.getString(R.string.deck_lossless_none));
+        state.setText(ready ? context.getString(R.string.deck_lossless_ready)+" ("+StringUtils.formatBytes(LosslessFile.file(context).length())+")\n"+describeLossless(context) : context.getString(R.string.deck_lossless_none));
         TextView choose = view.findViewById(R.id.BTLosslessChoose);
         choose.setText(ready ? R.string.deck_lossless_replace : R.string.deck_lossless_choose);
         choose.setOnClickListener((v) -> {
@@ -134,6 +138,12 @@ public class SettingsFragment extends Fragment {
             LosslessFile.delete(context);
             setupLossless(view);
         }));
+    }
+
+    /** Which version the player has decides how much of the graphics chip it costs. */
+    private static String describeLossless(Context context) {
+        LosslessFile.Content content = LosslessFile.look(LosslessFile.file(context));
+        return context.getString(FrameGen.usesHeavyModel(content) ? R.string.deck_lossless_heavy : content.ready ? R.string.deck_lossless_light : R.string.deck_lossless_old);
     }
 
     private void takeLossless(Uri uri) {

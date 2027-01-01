@@ -14,7 +14,7 @@ import com.winlator.R;
 import com.winlator.box64.Box64Utils;
 import com.winlator.core.CPUStatus;
 import com.winlator.core.StringUtils;
-import com.winlator.deck.FrameGenState;
+import com.winlator.deck.FrameGenerator;
 import com.winlator.deck.PerfMeter;
 
 import java.util.Locale;
@@ -34,7 +34,7 @@ public class FrameRating extends FrameLayout implements Runnable {
     private String cpuInfo = null;
     private byte tick = 0;
     private volatile String gpuName;
-    private volatile FrameGenState frameGen;
+    private volatile FrameGenerator frameGen;
     private long realBefore;
     /** Below zero while every frame on the screen is one the game has made. */
     private float realFPS = -1;
@@ -106,7 +106,7 @@ public class FrameRating extends FrameLayout implements Runnable {
         post(() -> ((TextView)gpuPanel.getChildAt(1)).setText(gpuInfo));
     }
 
-    public void setFrameGen(FrameGenState frameGen) {
+    public void setFrameGen(FrameGenerator frameGen) {
         this.frameGen = frameGen;
     }
 

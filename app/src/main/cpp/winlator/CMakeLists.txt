@@ -4,12 +4,13 @@ Project(Winlator)
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O2 -Wno-unused-function -Wimplicit-function-declaration")
 
-include_directories(include)
+include_directories(include ../../../../../native/bloodframe/android)
 
 add_library(winlator SHARED
             src/drawable.c
             src/gpu_image.c
             src/gpu_helper.c
+            src/frame_generator.c
             src/sysvshared_memory.c
             src/xconnector_epoll.c
             src/xinput_stream.c

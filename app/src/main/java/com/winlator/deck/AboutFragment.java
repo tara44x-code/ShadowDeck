@@ -196,7 +196,7 @@ public class AboutFragment extends Fragment {
                     "Box64 by <a href=\"https://github.com/ptitSeb\">ptitSeb</a>",
                     "Mesa (Turnip, Zink, VirGL): <a href=\"https://www.mesa3d.org\">mesa3d.org</a>",
                     "DXVK: <a href=\"https://github.com/doitsujin/dxvk\">github.com/doitsujin/dxvk</a>",
-                    "Frame generation: <a href=\"https://github.com/PancakeTAS/lsfg-vk/tree/v1.0.0\">lsfg-vk 1.0.0</a>, MIT, Copyright (c) 2025 lsfg-vk, modified, and the shader translator of DXVK 2.6.2, zlib licence. Lossless.dll is not included",
+                    "Frame generation: <a href=\"https://github.com/ducvd89/bloodframe\">Bloodframe 2.1.0</a>, MIT, Copyright (c) 2025 lsfg-vk, (c) 2026 Cid (ducvd89), with dxbc (zlib), pe-parse (MIT) and volk (MIT). Lossless.dll is not included",
                     "VKD3D: <a href=\"https://gitlab.winehq.org/wine/vkd3d\">gitlab.winehq.org/wine/vkd3d</a>",
                     "CNC DDraw: <a href=\"https://github.com/FunkyFr3sh/cnc-ddraw\">github.com/FunkyFr3sh/cnc-ddraw</a>");
                 TextView text = DeckUi.text(context, Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY), 14, DeckUi.TEXT, false);
@@ -205,6 +205,13 @@ public class AboutFragment extends Fragment {
                 text.setLinkTextColor(DeckUi.NEON);
                 text.setMovementMethod(LinkMovementMethod.getInstance());
                 body.addView(text, DeckUi.fill(context, 8));
+                // These licences ask for their full text to come along.
+                byte[] full = com.winlator.core.FileUtils.read(context, "licenses/frame-generation.txt");
+                if (full == null) return;
+                TextView licence = DeckUi.text(context, new String(full, java.nio.charset.StandardCharsets.UTF_8), 11, DeckUi.TEXT_DIM, false);
+                licence.setTextDirection(View.TEXT_DIRECTION_LTR);
+                licence.setGravity(Gravity.LEFT);
+                body.addView(licence, DeckUi.fill(context, 20));
             }
         }.show();
     }

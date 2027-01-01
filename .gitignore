@@ -8,4 +8,5 @@ local.properties
 .externalNativeBuild/
 *.iml
 app/src/main/assets/sdsync.exe
-app/src/main/assets/framegen/
+app/src/main/assets/licenses/
+app/src/main/jniLibs/arm64-v8a/libbloodframe.so

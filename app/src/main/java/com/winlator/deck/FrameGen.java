@@ -1,16 +1,16 @@
 package com.winlator.deck;
 
 import android.content.Context;
+import android.os.Build;
 
 import com.winlator.R;
 import com.winlator.container.GraphicsDrivers;
 import com.winlator.container.Shortcut;
-import com.winlator.core.EnvVars;
 import com.winlator.core.FileUtils;
 import com.winlator.core.GPUHelper;
+import com.winlator.xserver.XServer;
 
 import java.io.File;
-import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -18,14 +18,15 @@ import java.util.Locale;
 /** One generated frame between every two real ones, switched on per game. Off means: nothing of it is anywhere near the game. */
 public abstract class FrameGen {
     public static final String KEY = "frameGen", NOTE = "frameGenNote", TRIAL = "frameGenTrial";
-    private static final String LIBRARY = "libshadowdeck_framegen.so", MANIFEST = "manifest.json";
+    private static final String LIBRARY = "libbloodframe.so";
+
+    /** The engine is built for Android 11. Older systems never see anything of it. */
+    public static boolean isOffered() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+    }
 
     public static boolean isOn(Shortcut shortcut) {
         return shortcut.getExtra(KEY).equals("2");
-    }
-
-    private static File folder(Context context, String name) {
-        return new File(context.getFilesDir(), "framegen/"+name);
     }
 
     /** @return 0 when this game can have it, otherwise the text that says why not */
@@ -40,19 +41,15 @@ public abstract class FrameGen {
         return hasFile ? 0 : R.string.deck_framegen_no_file;
     }
 
-    /** What the last start left behind: a marker that nobody took away means that the tablet or the app went down with it. */
-    public static boolean endedBadly(Context context, Shortcut shortcut) {
-        return isOnTrial(shortcut) && FrameGenState.hadBegun(folder(context, "run"));
-    }
-
     static boolean isOnTrial(Shortcut shortcut) {
         return shortcut.getExtra(TRIAL).equals("1");
     }
 
     /** @return null when the game starts without it; why is then in the log */
-    public static FrameGenState prepare(Context context, Shortcut shortcut, EnvVars envVars) {
-        if (!isOn(shortcut)) return null;
-        if (endedBadly(context, shortcut)) {
+    public static FrameGenerator prepare(Context context, Shortcut shortcut, XServer xServer) {
+        if (!isOn(shortcut) || !isOffered()) return null;
+        // Set when the engine starts and taken away a minute later: if it is still there, the app or the tablet went down with it.
+        if (isOnTrial(shortcut)) {
             giveUp(shortcut, context.getString(R.string.deck_framegen_ended_badly));
             return null;
         }
@@ -61,36 +58,30 @@ public abstract class FrameGen {
             note(shortcut, context.getString(obstacle));
             return null;
         }
-        // The file may have changed since it was chosen.
-        LosslessFile.Check check = LosslessFile.check(LosslessFile.file(context));
-        if (check != LosslessFile.Check.OK) {
-            note(shortcut, context.getString(explain(check)));
+        // The file may have been damaged since it was chosen.
+        LosslessFile.Content content = LosslessFile.look(LosslessFile.file(context));
+        if (content.check != LosslessFile.Check.OK) {
+            note(shortcut, context.getString(explain(content.check)));
             return null;
         }
+        shortcut.putExtra(NOTE, null);
+        shortcut.saveData();
+        return new FrameGenerator(xServer, LIBRARY, LosslessFile.file(context).getPath(), model(content), () -> beginTrial(shortcut));
+    }
 
-        File layer = folder(context, "layer"), run = folder(context, "run");
-        try {
-            layer.mkdirs();
-            for (String name : new String[]{LIBRARY, MANIFEST}) {
-                File file = new File(layer, name);
-                byte[] data = FileUtils.read(context, "framegen/"+name);
-                if (data == null) throw new IOException(name+" is not in the app");
-                if ((file.length() != data.length || !java.util.Arrays.equals(FileUtils.read(file), data)) && !FileUtils.write(file, data)) throw new IOException(name+" could not be written");
-            }
-            FrameGenState state = new FrameGenState(run);
-            envVars.put("VK_ADD_IMPLICIT_LAYER_PATH", layer.getPath());
-            envVars.put("SHADOWDECK_FG", "1");
-            envVars.put("SHADOWDECK_FG_DLL", LosslessFile.file(context).getPath());
-            envVars.put("SHADOWDECK_FG_DIR", run.getPath());
-            shortcut.putExtra(NOTE, null);
-            shortcut.putExtra(TRIAL, "1");
-            shortcut.saveData();
-            return state;
-        }
-        catch (IOException | RuntimeException e) {
-            note(shortcut, String.valueOf(e.getMessage()));
-            return null;
-        }
+    /** The light model 3.1 from ready-made shaders is the first choice. Translated ones drew doubled pictures on Adreno 830, so then rather model 4. */
+    static int model(LosslessFile.Content content) {
+        return !content.ready && content.model4 ? FrameGenerator.MODEL_LSFG4 : FrameGenerator.MODEL_LSFG3;
+    }
+
+    public static boolean usesHeavyModel(LosslessFile.Content content) {
+        return model(content) == FrameGenerator.MODEL_LSFG4;
+    }
+
+    private static void beginTrial(Shortcut shortcut) {
+        if (isOnTrial(shortcut)) return;
+        shortcut.putExtra(TRIAL, "1");
+        shortcut.saveData();
     }
 
     public static int explain(LosslessFile.Check check) {

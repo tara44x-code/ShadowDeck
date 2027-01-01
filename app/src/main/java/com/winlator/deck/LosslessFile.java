@@ -20,8 +20,17 @@ public abstract class LosslessFile {
     public enum Check {OK, UNREADABLE, NOT_A_LIBRARY, NOT_LOSSLESS, OTHER_VERSION}
     private static final long LARGEST = 256L << 20;
     private static final int RESOURCES = 2, RAW_DATA = 10;
-    /** The same numbers as in native/framegen/layer/shaders.cpp. */
-    private static final int[][] NEEDED = {{255, 256}, {280, 302}};
+    /** Numbers as in native/bloodframe/src/extract/extract.cpp: both sizes of model 3.1, its ready-made shaders in two precisions, and model 4. */
+    private static final int FIRST = 255, LAST = 302, HALF = 49, FULL = 98, FIRST4 = 401, LAST4 = 432;
+    private static final int COMPILED = 0x43425844, READY = 0x07230203;
+
+    public static class Content {
+        public Check check = Check.UNREADABLE;
+        /** Has the shaders in the form Vulkan takes, so that nothing needs translating. */
+        public boolean ready;
+        /** Has model 4, as Lossless Scaling 3.3 and newer do. */
+        public boolean model4;
+    }
 
     public static File file(Context context) {
         return new File(context.getFilesDir(), "framegen/Lossless.dll");
@@ -63,15 +72,21 @@ public abstract class LosslessFile {
         return !file.exists() || file.delete();
     }
 
-    /** Reads the library's own table of contents, nothing in it is ever run. */
     public static Check check(File file) {
+        return look(file).check;
+    }
+
+    /** Reads the library's own table of contents, nothing in it is ever run. */
+    public static Content look(File file) {
+        Content content = new Content();
         try (RandomAccessFile in = new RandomAccessFile(file, "r")) {
-            return new Reader(in).check();
+            content.check = new Reader(in).check(content);
         }
         catch (IOException e) {
             // Ends before what its own headers promise, or cannot be read at all.
-            return file.length() > 0 && file.canRead() ? Check.NOT_A_LIBRARY : Check.UNREADABLE;
+            content.check = file.length() > 0 && file.canRead() ? Check.NOT_A_LIBRARY : Check.UNREADABLE;
         }
+        return content;
     }
 
     private static class Reader {
@@ -97,7 +112,7 @@ public abstract class LosslessFile {
             return Integer.reverseBytes(in.readInt()) & 0xffffffffL;
         }
 
-        Check check() throws IOException {
+        Check check(Content content) throws IOException {
             if (u8(0) != 'M' || u8(1) != 'Z') return Check.NOT_A_LIBRARY;
             long header = u32(60);
             if (u32(header) != 0x4550) return Check.NOT_A_LIBRARY;
@@ -122,15 +137,23 @@ public abstract class LosslessFile {
             long raw = child(resources, RAW_DATA);
             if (raw < 0) return Check.NOT_LOSSLESS;
 
-            Set<Integer> shaders = new HashSet<>();
+            Set<Integer> compiled = new HashSet<>(), ready = new HashSet<>();
             int named = u16(raw + 12), numbered = u16(raw + 14);
             for (int i = named; i < named + numbered; i++) {
                 int number = (int)u32(raw + 16 + i * 8L);
-                if (isShader(u32(raw + 20 + i * 8L))) shaders.add(number);
+                int kind = kind(u32(raw + 20 + i * 8L));
+                if (kind == COMPILED) compiled.add(number);
+                else if (kind == READY) ready.add(number);
             }
-            if (shaders.size() < 10) return Check.NOT_LOSSLESS;
-            for (int[] range : NEEDED) for (int number = range[0]; number <= range[1]; number++) if (!shaders.contains(number)) return Check.OTHER_VERSION;
-            return Check.OK;
+            if (compiled.size() < 10) return Check.NOT_LOSSLESS;
+            content.model4 = hasAll(compiled, FIRST4, LAST4);
+            content.ready = hasAll(ready, FIRST + HALF, LAST + HALF) || hasAll(ready, FIRST + FULL, LAST + FULL);
+            return hasAll(compiled, FIRST, LAST) || content.model4 ? Check.OK : Check.OTHER_VERSION;
+        }
+
+        private boolean hasAll(Set<Integer> numbers, int from, int to) {
+            for (int number = from; number <= to; number++) if (!numbers.contains(number)) return false;
+            return true;
         }
 
         /** @return where the folder with this number is, or -1 */
@@ -143,17 +166,18 @@ public abstract class LosslessFile {
             return -1;
         }
 
-        private boolean isShader(long offset) throws IOException {
-            if ((offset & 0x80000000L) == 0) return false;
+        /** @return the first four letters, 0 when there is nothing of use */
+        private int kind(long offset) throws IOException {
+            if ((offset & 0x80000000L) == 0) return 0;
             // One folder per language; the first will do.
             long languages = resources + (offset & 0x7fffffff);
-            if (u16(languages + 12) + u16(languages + 14) == 0) return false;
+            if (u16(languages + 12) + u16(languages + 14) == 0) return 0;
             long entry = u32(languages + 20);
-            if ((entry & 0x80000000L) != 0) return false;
+            if ((entry & 0x80000000L) != 0) return 0;
             long address = u32(resources + entry), size = u32(resources + entry + 4);
-            if (size < 32 || address < sectionAddress || address + size > sectionAddress + sectionSize) return false;
+            if (size < 32 || address < sectionAddress || address + size > sectionAddress + sectionSize) return 0;
             long data = sectionStart + address - sectionAddress;
-            return data + size <= in.length() && u32(data) == 0x43425844;
+            return data + size <= in.length() ? (int)u32(data) : 0;
         }
     }
 }

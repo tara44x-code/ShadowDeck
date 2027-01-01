@@ -9,17 +9,29 @@ permissions:
   contents: read
 
 jobs:
-  # Built and tested on ARM64. The app takes exactly the library that passed.
+  # The frame generation engine needs a newer NDK than the rest of the app, so it is built apart. The app's bridge to it
+  # is tested on Android 14, as the emulator's graphics driver for Android 11 lacks what the engine needs.
   framegen:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: corretto, java-version: '17' }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 g++ cmake xvfb libvulkan-dev spirv-headers libxcb1-dev mesa-vulkan-drivers vulkan-validationlayers >/dev/null
-      - run: bash ci/framegen-check.sh
+      - name: Build
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 wine64 wine ninja-build glslang-tools zstd >/dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" >/dev/null
+          bash ci/framegen/build.sh "$ANDROID_HOME/ndk/27.2.12479018" /tmp/fg
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash ci/framegen/on-device.sh /tmp/fg/test
       - uses: actions/upload-artifact@v4
-        with: { name: Frame-generation-layer, path: /tmp/fg/assets, retention-days: 7 }
+        with: { name: Frame-generation-engine, path: /tmp/fg/app, retention-days: 7 }
 
   build:
     needs: framegen
@@ -27,7 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: Frame-generation-layer, path: app/src/main/assets/framegen }
+        with: { name: Frame-generation-engine, path: engine }
+      - run: |
+          mkdir -p app/src/main/assets/licenses
+          mv engine/libbloodframe.so app/src/main/jniLibs/arm64-v8a/ && mv engine/frame-generation.txt app/src/main/assets/licenses/
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17', cache: gradle }
       - name: Install NDK and CMake
@@ -43,7 +58,7 @@ jobs:
       - name: APK
         run: |
           ./gradlew --no-daemon assembleRelease
-          unzip -l app/build/outputs/apk/release/app-release.apk assets/sdsync.exe assets/framegen/libshadowdeck_framegen.so assets/framegen/manifest.json assets/framegen/LICENSES.txt
+          unzip -l app/build/outputs/apk/release/app-release.apk assets/sdsync.exe lib/arm64-v8a/libbloodframe.so assets/licenses/frame-generation.txt
           if unzip -l app/build/outputs/apk/release/app-release.apk | grep -i 'lossless.*\.dll'; then echo "Lossless.dll must not be in the app"; exit 1; fi
           mkdir out && cp app/build/outputs/apk/release/app-release.apk out/ShadowDeck.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs out/ShadowDeck.apk

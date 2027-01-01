@@ -41,4 +41,4 @@ The key in `signing/beta.jks` is public and only signs local and test builds. Re
 
 LGPL-2.1, same as Winlator by BrunoSX. See [LICENSE](LICENSE) and [UPSTREAM_README.md](UPSTREAM_README.md). Based on [winlator-app `94a5a4e`](https://github.com/brunodev85/winlator-app/commit/94a5a4ee02a775705d421fa45f05110baf4bcf0d). Wine, Box64, Mesa, DXVK, VKD3D and the other components keep their own licenses.
 
-Frame generation uses the engine of lsfg-vk 1.0.0 (MIT) and the shader translator of DXVK 2.6.2 (zlib), see [native/framegen](native/framegen/README.md). `Lossless.dll` is not included: each player picks it from an own copy of Lossless Scaling.
+Frame generation runs on [Bloodframe](https://github.com/ducvd89/bloodframe) 2.1.0 (MIT, unchanged, commit `a025620`) with dxbc (zlib), pe-parse (MIT) and volk (MIT). Sources and licences are in [native/bloodframe](native/bloodframe). `Lossless.dll` is not included or downloaded: each player picks it from an own copy of Lossless Scaling.

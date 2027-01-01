@@ -5,8 +5,7 @@ import static com.winlator.xserver.XClientRequestHandler.RESPONSE_CODE_SUCCESS;
 import android.util.SparseArray;
 
 import com.winlator.core.GPUHelper;
-import com.winlator.deck.FrameGenState;
-import com.winlator.deck.FramePacer;
+import com.winlator.deck.FrameGenerator;
 import com.winlator.renderer.GPUImage;
 import com.winlator.renderer.Texture;
 import com.winlator.xconnector.XInputStream;
@@ -45,9 +44,6 @@ public class PresentExtension extends Extension implements WindowManager.OnWindo
     private SyncExtension syncExtension;
     private long eglContextPtr;
     private ScheduledExecutorService idleNotifyScheduler;
-    /** Only with frame generation: shows each frame at its time, on a thread and a graphics context of its own. */
-    private ScheduledExecutorService presenter;
-    private final FramePacer pacer = new FramePacer();
 
     private static abstract class ClientOpcodes {
         private static final byte QUERY_VERSION = 0;
@@ -107,8 +103,8 @@ public class PresentExtension extends Extension implements WindowManager.OnWindo
         }
     }
 
-    private void sendIdleNotifyScheduled(final Window window, final Pixmap pixmap, final int serial, final int idleFence, int rate) {
-        final long frameTime = 1000000000L / rate;
+    private void sendIdleNotifyScheduled(final Window window, final Pixmap pixmap, final int serial, final int idleFence) {
+        final long frameTime = 1000000000L / 60;
         long now = System.nanoTime();
 
         long lastIdleTime = (long)window.getTag("lastIdleTime", now);
@@ -197,15 +193,6 @@ public class PresentExtension extends Extension implements WindowManager.OnWindo
         long ust = System.nanoTime() / 1000L;
         long msc = ust / frameTime;
 
-        FrameGenState frameGen = xServer.frameGen;
-        boolean active = frameGen != null && frameGen.isActive(System.nanoTime());
-        // Once frames go through the other thread they all do, otherwise a later one could overtake.
-        if (pixmap != null && (active || presenter != null)) {
-            sendCompleteNotify(window, serial, CompleteKind.PIXMAP, CompleteMode.COPY, ust, msc);
-            presentLater(window, pixmap, pixmapId, serial, xOff, yOff, idleFence, targetMSC, active);
-            return;
-        }
-
         synchronized (content.renderLock) {
             sendCompleteNotify(window, serial, CompleteKind.PIXMAP, CompleteMode.COPY, ust, msc);
 
@@ -214,63 +201,30 @@ public class PresentExtension extends Extension implements WindowManager.OnWindo
                 if (srcTexture instanceof GPUImage) {
                     GPUImage.createOrObtain(xServer, content, false, true);
                     if (eglContextPtr == 0) createCopyEGLContext(client);
-                    content.getTexture().copyFromSource(srcTexture);
-                    content.forceUpdate();
+                    // Takes its own copy, and shows it after the generated frame that belongs before it.
+                    FrameGenerator generator = xServer.frameGenerator;
+                    if (generator == null || !generator.present(window, content, srcTexture)) {
+                        content.getTexture().copyFromSource(srcTexture);
+                        content.forceUpdate();
+                    }
                 }
                 else {
                     GPUImage.createOrObtain(xServer, content, true, true);
                     content.copyArea((short)0, (short)0, xOff, yOff, pixmap.drawable.width, pixmap.drawable.height, pixmap.drawable);
                 }
 
-                returnBuffer(window, pixmap, serial, idleFence, targetMSC, false);
+                // Only what the game itself has drawn comes by here, so the limit is for real frames with generation too.
+                int frameLimit = xServer.frameLimit;
+                if (frameLimit > 0 && (targetMSC <= 0 || frameLimit < 60)) {
+                    sendIdleNotifyPaced(window, pixmap, serial, idleFence, frameLimit);
+                }
+                else if (targetMSC > 0) {
+                    sendIdleNotifyScheduled(window, pixmap, serial, idleFence);
+                }
+                else sendIdleNotify(window, pixmap, serial, idleFence);
             }
             else content.forceUpdate();
         }
-    }
-
-    /** The limit is for frames the game makes. With generation every second one is not, so twice as many may pass. */
-    private void returnBuffer(Window window, Pixmap pixmap, int serial, int idleFence, long targetMSC, boolean doubled) {
-        int frameLimit = xServer.frameLimit, factor = doubled ? 2 : 1;
-        if (frameLimit > 0 && (targetMSC <= 0 || frameLimit < 60)) {
-            sendIdleNotifyPaced(window, pixmap, serial, idleFence, frameLimit * factor);
-        }
-        else if (targetMSC > 0) {
-            sendIdleNotifyScheduled(window, pixmap, serial, idleFence, 60 * factor);
-        }
-        else sendIdleNotify(window, pixmap, serial, idleFence);
-    }
-
-    private void presentLater(Window window, Pixmap pixmap, int pixmapId, int serial, short xOff, short yOff, int idleFence, long targetMSC, boolean active) {
-        if (presenter == null) {
-            presenter = Executors.newSingleThreadScheduledExecutor((task) -> new Thread(() -> {
-                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);
-                task.run();
-            }, "FramePresenter"));
-            // Both stay until the app ends the session, which ends this process.
-            presenter.execute(() -> GPUHelper.createOffscreenEGLContext(true));
-        }
-        long now = System.nanoTime(), time = active ? pacer.next(now) : now;
-        presenter.schedule(() -> {
-            try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER, XServer.Lockable.PIXMAP_MANAGER)) {
-                // Either may be gone by now.
-                if (xServer.windowManager.getWindow(window.id) != window || xServer.pixmapManager.getPixmap(pixmapId) != pixmap) return;
-                Drawable content = window.getContent();
-                synchronized (content.renderLock) {
-                    Texture source = pixmap.drawable.getTexture();
-                    boolean shared = source instanceof GPUImage;
-                    GPUImage.createOrObtain(xServer, content, !shared, true);
-                    if (shared) {
-                        content.getTexture().copyFromSource(source);
-                        content.forceUpdate();
-                    }
-                    else content.copyArea((short)0, (short)0, xOff, yOff, pixmap.drawable.width, pixmap.drawable.height, pixmap.drawable);
-                    returnBuffer(window, pixmap, serial, idleFence, targetMSC, active);
-                }
-            }
-            catch (RuntimeException e) {
-                android.util.Log.e("ShadowDeck", "A frame could not be shown", e);
-            }
-        }, time - now, TimeUnit.NANOSECONDS);
     }
 
     private void selectInput(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {

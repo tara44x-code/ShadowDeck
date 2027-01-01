@@ -724,6 +724,21 @@ public class DeckTest {
     }
 
     @Test
+    public void theOldBarStaysAway() {
+        assertTrue(DesktopShell.isLeftover("explorer.exe", false, 166, 45, 0, 720));
+        assertTrue(DesktopShell.isLeftover("explorer.exe", false, 1152, 48, 672, 720));
+        assertTrue(DesktopShell.isLeftover("wfm.exe", false, 160, 31, 689, 720));
+        // With larger letters in Windows, and wherever it was put.
+        assertTrue(DesktopShell.isLeftover("explorer.exe", false, 1152, 72, 648, 720));
+        assertTrue(DesktopShell.isLeftover("wfm.exe", true, 240, 46, 600, 720));
+        assertFalse(DesktopShell.isLeftover("wfm.exe", true, 800, 600, 40, 720));
+        assertFalse(DesktopShell.isLeftover("explorer.exe", false, 500, 400, 100, 720));
+        assertFalse(DesktopShell.isLeftover("wfm.exe", false, 800, 600, 40, 720));
+        assertFalse(DesktopShell.isLeftover("setup.exe", false, 180, 30, 300, 720));
+        assertFalse(DesktopShell.isLeftover("setup.exe", false, 160, 24, 0, 24));
+    }
+
+    @Test
     public void windowsOwnProgramsAreNotOffered() {
         for (String name : new String[]{"explorer.exe", "WinHandler.exe", "desk.exe", "services.exe", "winedevice.exe", ""}) assertTrue(name, StuckDialog.isSystem(name));
         for (String name : new String[]{"setup.exe", "steam.exe", "desktop.exe", "wfm.exe"}) assertFalse(name, StuckDialog.isSystem(name));

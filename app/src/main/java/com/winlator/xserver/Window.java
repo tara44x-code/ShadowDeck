@@ -25,6 +25,7 @@ public class Window extends XResource {
     public enum MapState {UNMAPPED, UNVIEWABLE, VIEWABLE}
     public enum WMHints {FLAGS, INPUT, INITIAL_STATE, ICON_PIXMAP, ICON_WINDOW, ICON_X, ICON_Y, ICON_MASK, WINDOW_GROUP}
     public enum Type {NORMAL, DIALOG}
+    private volatile boolean hidden;
     private Drawable content;
     private short x;
     private short y;
@@ -356,8 +357,17 @@ public class Window extends XResource {
         for (EventListener eventListener : eventListeners) eventListener.sendEvent(event);
     }
 
+    /** Kept off the screen, and out of reach of touches, by the app's own desktop. */
+    public void setHidden(boolean hidden) {
+        this.hidden = hidden;
+    }
+
+    public boolean isHidden() {
+        return hidden;
+    }
+
     public boolean isRenderable() {
-        return attributes.isMapped() && width > 1 && height > 1 && isInputOutput();
+        return !hidden && attributes.isMapped() && width > 1 && height > 1 && isInputOutput();
     }
 
     public boolean containsPoint(short rootX, short rootY) {
@@ -467,7 +477,7 @@ public class Window extends XResource {
     public Window getChildByCoords(short x, short y, boolean useFullscreenTransformation) {
         for (int i = children.size()-1; i >= 0; i--) {
             Window child = children.get(i);
-            if (child.attributes.isMapped() && child.containsPoint(x, y, useFullscreenTransformation)) return child;
+            if (child.attributes.isMapped() && !child.hidden && child.containsPoint(x, y, useFullscreenTransformation)) return child;
         }
         return null;
     }

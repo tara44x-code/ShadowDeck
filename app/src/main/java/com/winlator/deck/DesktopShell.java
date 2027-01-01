@@ -329,6 +329,7 @@ public class DesktopShell implements WindowManager.OnWindowModificationListener 
 
     @Override
     public void onMapWindow(Window window) {
+        hideLeftover(window);
         later();
     }
 
@@ -344,12 +345,31 @@ public class DesktopShell implements WindowManager.OnWindowModificationListener 
 
     @Override
     public void onUpdateWindowGeometry(Window window, boolean resized) {
+        hideLeftover(window);
         if (resized) later();
     }
 
     @Override
     public void onModifyWindowProperty(Window window, Property property) {
+        hideLeftover(window);
         later();
+    }
+
+    private void hideLeftover(Window window) {
+        Window parent = window.getParent();
+        boolean hide = parent != null && parent != xServer.windowManager.rootWindow && parent.isDesktopWindow()
+            && isLeftover(window.getClassName(), window.getWMHintsValue(Window.WMHints.INITIAL_STATE) == 3, window.getWidth(), window.getHeight(), window.getY(), xServer.screenInfo.height);
+        if (hide != window.isHidden()) {
+            window.setHidden(hide);
+            if (xServer.getRenderer() != null) xServer.getRenderer().onMapWindow(window);
+        }
+    }
+
+    /** The old bar of Windows itself, and the small title bars it leaves at the lower edge for minimised programs. */
+    static boolean isLeftover(String className, boolean minimised, int width, int height, int y, int screenHeight) {
+        if (className.equals("explorer.exe")) return height <= 110;
+        if (width > 300 || height > 50) return false;
+        return minimised || width <= 200 && height <= 36 && y > 0 && y + height >= screenHeight - 2;
     }
 
     /** Called by the threads of Windows' programs, often many times in a row. */
@@ -359,7 +379,9 @@ public class DesktopShell implements WindowManager.OnWindowModificationListener 
     }
 
     private void collect(Window window, ArrayList<Program> result) {
-        if (!window.isRenderable()) return;
+        // A minimised program is kept off the screen, yet has its place in the bar.
+        boolean minimised = window.isHidden() && window.attributes.isMapped() && !window.isDesktopWindow();
+        if (!window.isRenderable() && !minimised) return;
         boolean desktop = window == xServer.windowManager.rootWindow || window.isDesktopWindow();
         if (!desktop && (!window.getName().isEmpty() || window.isSurface())) {
             Program program = new Program();
@@ -369,7 +391,7 @@ public class DesktopShell implements WindowManager.OnWindowModificationListener 
             program.handle = window.getHandle();
             program.transientFor = window.getTransientFor();
             program.icon = xServer.pixmapManager.getWindowIcon(window);
-            program.iconic = window.isIconic();
+            program.iconic = minimised || window.isIconic();
             program.surface = hasSurface(window);
             program.bare = window.hasNoDecorations();
             program.width = window.getWidth();

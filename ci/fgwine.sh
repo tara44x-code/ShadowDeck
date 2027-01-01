@@ -33,7 +33,7 @@ mkdir -p $ROOT/tmp; rm -rf $ROOT/tmp/.X11-unix; ln -s /tmp/.X11-unix $ROOT/tmp/.
 Xvfb :8 -screen 0 800x600x24 +extension DRI3 +extension Present > /tmp/xvfb8 2>&1 & sleep 1; DISPLAY=:8 xdpyinfo | grep -i "dri3\|present\|shm\|randr\|xfixes"; ls $ROOT/usr/lib | grep -i "xcb\|X11\|drm" | tr "\n" " "
 mkdir -p /tmp/fg/drv; for l in libicudata.so.74 libmd.so.0 liblzma.so.5 libicuuc.so.74 libbsd.so.0 libtinfo.so.6 libxml2.so.2 libedit.so.2 libffi.so.8 libwayland-client.so.0 libxshmfence.so.1 libxcb-xfixes.so.0 libLLVM.so.20.1 libvulkan_lvp.so; do [ -e $ROOT/usr/lib/$l ] || cp -L /usr/lib/aarch64-linux-gnu/$l /tmp/fg/drv/; done; ls /tmp/fg/drv | tr "\n" " "; echo
 zstd -dc $ASSETS/dxwrapper/dxvk-2.4.1.tzst | tar x -C "$PREFIX/drive_c/windows"
-go() { env LD_LIBRARY_PATH="$ROOT/usr/lib:/tmp/fg/drv" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDLLOVERRIDES="d3d11,dxgi=n" timeout 60 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "$@"; cat "$PREFIX/drive_c/out.txt"; rm -f "$PREFIX/drive_c/out.txt"; }
+go() { env LD_LIBRARY_PATH="$ROOT/usr/lib:/tmp/fg/drv" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDLLOVERRIDES="d3d11,dxgi=n" timeout 60 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "$@" > /tmp/go.txt 2>&1 < /dev/null; echo "exit $?"; cat /tmp/go.txt; cat "$PREFIX/drive_c/out.txt"; rm -f "$PREFIX/drive_c/out.txt"; }
 export WINEDEBUG=-all,err+all
 echo "=== A"; X11_WND_GPU_INFO=1 go 'C:\d3d-x86_64.exe' 30 0 2>&1 | grep -v info: | tail -6
 echo "=== B"; X11_WND_GPU_INFO=1 go explorer /desktop=nogui,800x600 'C:\d3d-x86_64.exe' 30 0 2>&1 | grep -v info: | tail -6

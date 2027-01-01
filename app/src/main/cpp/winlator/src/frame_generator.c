@@ -273,6 +273,16 @@ bool fg_resize(FrameGenerator* fg, int width, int height, char* error, int error
     }
     fg->width = width;
     fg->height = height;
+    /* The engine's first use of a shared picture may throw away what is in it, which would be the game's first frames.
+       Two rounds without content get that over with; two, because the pictures take turns. */
+    for (int i = 0; i < 2; i++) {
+        int ready, done;
+        glFinish();
+        if (fg_generate(fg, -1, false, &ready, &done, error, errorSize) && fg_wait(ready, 1000) && fg_wait(done, 1000)) continue;
+        if (error && errorSize > 0 && !error[0]) fail(error, errorSize, "The engine does not answer");
+        releaseImages(fg);
+        return false;
+    }
     /* So that the other context sees the textures. */
     glFinish();
     return true;

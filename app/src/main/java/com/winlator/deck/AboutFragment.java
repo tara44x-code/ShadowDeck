@@ -207,11 +207,12 @@ public class AboutFragment extends Fragment {
                 body.addView(text, DeckUi.fill(context, 8));
                 // These licences ask for their full text to come along.
                 byte[] full = com.winlator.core.FileUtils.read(context, "licenses/frame-generation.txt");
-                if (full == null) return;
-                TextView licence = DeckUi.text(context, new String(full, java.nio.charset.StandardCharsets.UTF_8), 11, DeckUi.TEXT_DIM, false);
-                licence.setTextDirection(View.TEXT_DIRECTION_LTR);
-                licence.setGravity(Gravity.LEFT);
-                body.addView(licence, DeckUi.fill(context, 20));
+                if (full != null) {
+                    TextView licence = DeckUi.text(context, new String(full, java.nio.charset.StandardCharsets.UTF_8), 11, DeckUi.TEXT_DIM, false);
+                    licence.setTextDirection(View.TEXT_DIRECTION_LTR);
+                    licence.setGravity(Gravity.LEFT);
+                    body.addView(licence, DeckUi.fill(context, 20));
+                }
             }
         }.show();
     }

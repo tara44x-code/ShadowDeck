@@ -32,11 +32,10 @@ gcc /tmp/watch.c -o /tmp/watch -lxcb
 mkdir -p $ROOT/tmp; rm -rf $ROOT/tmp/.X11-unix; ln -s /tmp/.X11-unix $ROOT/tmp/.X11-unix; export VK_DRIVER_FILES DISPLAY=:9
 Xvfb :8 -screen 0 800x600x24 +extension DRI3 +extension Present > /tmp/xvfb8 2>&1 & sleep 1; DISPLAY=:8 xdpyinfo | grep -i "dri3\|present\|shm\|randr\|xfixes"; ls $ROOT/usr/lib | grep -i "xcb\|X11\|drm" | tr "\n" " "
 mkdir -p /tmp/fg/drv; for l in libicudata.so.74 libmd.so.0 liblzma.so.5 libicuuc.so.74 libbsd.so.0 libtinfo.so.6 libxml2.so.2 libedit.so.2 libffi.so.8 libwayland-client.so.0 libxshmfence.so.1 libxcb-xfixes.so.0 libLLVM.so.20.1 libvulkan_lvp.so; do [ -e $ROOT/usr/lib/$l ] || cp -L /usr/lib/aarch64-linux-gnu/$l /tmp/fg/drv/; done; ls /tmp/fg/drv | tr "\n" " "; echo
-for V in $(ls $ASSETS/dxwrapper | grep -i '^dxvk' | sed 's/.tzst//'); do
- zstd -dc $ASSETS/dxwrapper/$V.tzst | tar x -C "$PREFIX/drive_c/windows"
- for x in x86_64 i686; do for sync in 0 1; do for fg in 0 1; do
-  D=/tmp/fg/w-$V-$x-$sync-$fg; mkdir -p $D; /tmp/watch > $D/seen & P=$!
-  env LD_LIBRARY_PATH="$ROOT/usr/lib:/tmp/fg/drv" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDEBUG=-all,err+all WINEDLLOVERRIDES="d3d11,dxgi,d3d10core,d3d9=n" DXVK_LOG_LEVEL=info DXVK_LOG_PATH=none $([ $fg = 1 ] && echo SHADOWDECK_FG=1) SHADOWDECK_FG_ANY=1 SHADOWDECK_FG_DIR=$D SHADOWDECK_FG_DLL=/tmp/fg/stand-in.dll VK_ADD_IMPLICIT_LAYER_PATH=/tmp/fg/layer timeout 150 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" explorer /desktop=nogui,800x600 "C:\\d3d-$x.exe" 90 $sync > $D/out 2>&1; cat "$PREFIX/drive_c/out.txt" >> $D/out; rm -f "$PREFIX/drive_c/out.txt"
-  c=$?; kill $P; wait $P 2>/dev/null; echo "=== $V $x sync=$sync fg=$fg exit $c: $(grep presented $D/out | tr -d '\r') | $(cat $D/seen) | $([ -f $D/state ] && python3 -c "import struct;print('state %d real %d generated %d' % struct.unpack('<4xIQQ',open('$D/state','rb').read()))") $(cat $D/reason 2>/dev/null)"
-  grep -q presented $D/out || tail -12 $D/out | cut -c1-300
- done; done; done; done
+zstd -dc $ASSETS/dxwrapper/dxvk-2.4.1.tzst | tar x -C "$PREFIX/drive_c/windows"
+go() { env LD_LIBRARY_PATH="$ROOT/usr/lib:/tmp/fg/drv" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDLLOVERRIDES="d3d11,dxgi=n" timeout 60 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "$@"; cat "$PREFIX/drive_c/out.txt"; rm -f "$PREFIX/drive_c/out.txt"; }
+export WINEDEBUG=-all,err+all
+echo "=== A"; X11_WND_GPU_INFO=1 go 'C:\d3d-x86_64.exe' 30 0 2>&1 | grep -v info: | tail -6
+echo "=== B"; X11_WND_GPU_INFO=1 go explorer /desktop=nogui,800x600 'C:\d3d-x86_64.exe' 30 0 2>&1 | grep -v info: | tail -6
+echo "=== C"; VK_DRIVER_FILES=/none go 'C:\d3d-x86_64.exe' 30 0 2>&1 | grep -v info: | tail -6
+echo "=== D"; WINEDEBUG=+seh,+x11drv,+win,+xvidmode,+wgl,+vulkan BOX64_LOG=1 BOX64_SHOWBT=1 BOX64_SHOWSEGV=1 go 'C:\d3d-x86_64.exe' 30 0 > /tmp/o 2>&1; N=$(grep -n "handle_syscall_fault code" /tmp/o | head -1 | cut -d: -f1); head -$N /tmp/o | tail -25 | cut -c1-240; grep -i "0xc0000005\|SIGSEGV\|BOX64.*NativeBT\|EmulatedBT" /tmp/o | head -20 | cut -c1-240

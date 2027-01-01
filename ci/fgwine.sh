@@ -31,11 +31,8 @@ C
 gcc /tmp/watch.c -o /tmp/watch -lxcb
 mkdir -p $ROOT/tmp; rm -rf $ROOT/tmp/.X11-unix; ln -s /tmp/.X11-unix $ROOT/tmp/.X11-unix; export VK_DRIVER_FILES DISPLAY=:9
 Xvfb :8 -screen 0 800x600x24 +extension DRI3 +extension Present > /tmp/xvfb8 2>&1 & sleep 1; DISPLAY=:8 xdpyinfo | grep -i "dri3\|present\|shm\|randr\|xfixes"; ls $ROOT/usr/lib | grep -i "xcb\|X11\|drm" | tr "\n" " "
-for V in $(ls $ASSETS/dxwrapper | grep -i '^dxvk' | sed 's/.tzst//'); do
- zstd -dc $ASSETS/dxwrapper/$V.tzst | tar x -C "$PREFIX/drive_c/windows"
- for x in x86_64 i686; do for sync in 0 1; do for fg in 0 1; do
-  D=/tmp/fg/w-$V-$x-$sync-$fg; mkdir -p $D; /tmp/watch > $D/seen & P=$!
-  env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDEBUG=-all,err+all WINEDLLOVERRIDES="d3d11,dxgi,d3d10core,d3d9=n" DXVK_LOG_LEVEL=info DXVK_LOG_PATH=none $([ $fg = 1 ] && echo SHADOWDECK_FG=1) SHADOWDECK_FG_ANY=1 SHADOWDECK_FG_DIR=$D SHADOWDECK_FG_DLL=/tmp/fg/stand-in.dll VK_ADD_IMPLICIT_LAYER_PATH=/tmp/fg/layer timeout 150 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" explorer /desktop=nogui,800x600 "C:\\d3d-$x.exe" 90 $sync > $D/out 2>&1; cat "$PREFIX/drive_c/out.txt" >> $D/out; rm -f "$PREFIX/drive_c/out.txt"
-  c=$?; kill $P; wait $P 2>/dev/null; echo "=== $V $x sync=$sync fg=$fg exit $c: $(grep presented $D/out | tr -d '\r') | $(cat $D/seen) | $([ -f $D/state ] && python3 -c "import struct;print('state %d real %d generated %d' % struct.unpack('<4xIQQ',open('$D/state','rb').read()))") $(cat $D/reason 2>/dev/null)"
-  grep -q presented $D/out || tail -12 $D/out | cut -c1-300
- done; done; done; done
+zstd -dc $ASSETS/dxwrapper/dxvk-2.4.1.tzst | tar x -C "$PREFIX/drive_c/windows"
+ls -la $ROOT/opt/wine/lib/wine/x86_64-unix | grep -i "x11\|vulkan\|win32u"
+strings -a $ROOT/opt/wine/lib/wine/x86_64-unix/winex11.so | grep -i "vulkan\|surface\|xcb" | head -40
+env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDEBUG=+vulkan,+x11drv,+xrender WINEDLLOVERRIDES="d3d11,dxgi=n" timeout 100 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "C:\\d3d-x86_64.exe" 20 0 > /tmp/o 2>&1 & sleep 25; DISPLAY=:9 xwininfo -root -tree | head -30; wait $!
+echo "=== TRACE"; grep -i "vulkan\|vk\|surface\|client_window\|error" /tmp/o | grep -v "info:\|get_proc\|GetInstanceProc\|extension" | tail -60 | cut -c1-260

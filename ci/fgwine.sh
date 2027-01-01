@@ -31,7 +31,6 @@ C
 gcc /tmp/watch.c -o /tmp/watch -lxcb
 mkdir -p $ROOT/tmp; rm -rf $ROOT/tmp/.X11-unix; ln -s /tmp/.X11-unix $ROOT/tmp/.X11-unix; export VK_DRIVER_FILES DISPLAY=:9
 Xvfb :8 -screen 0 800x600x24 +extension DRI3 +extension Present > /tmp/xvfb8 2>&1 & sleep 1; DISPLAY=:8 xdpyinfo | grep -i "dri3\|present\|shm\|randr\|xfixes"; ls $ROOT/usr/lib | grep -i "xcb\|X11\|drm" | tr "\n" " "
-zstd -dc $ASSETS/graphics_driver/gladio*.tzst | tar x --keep-directory-symlink -C $ROOT; rm -f $ROOT/usr/share/vulkan/icd.d/*; ls -la $ROOT/usr/lib | grep libGL
 for V in $(ls $ASSETS/dxwrapper | grep -i '^dxvk' | sed 's/.tzst//'); do
  zstd -dc $ASSETS/dxwrapper/$V.tzst | tar x -C "$PREFIX/drive_c/windows"
  for x in x86_64 i686; do for sync in 0 1; do for fg in 0 1; do

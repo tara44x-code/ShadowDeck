@@ -9,7 +9,7 @@ cat > /tmp/d3d.c <<'C'
 #include <d3d11.h>
 #include <stdio.h>
 int main(int argc,char**argv){int frames=atoi(argv[1]),sync=atoi(argv[2]);
-HWND w=CreateWindowA("STATIC","t",WS_POPUP|WS_VISIBLE,0,0,640,400,0,0,0,0);
+HWND w=CreateWindowA("STATIC","t",WS_POPUP|WS_VISIBLE,0,0,640,400,0,0,0,0);if(!w){printf("window %lu\n",GetLastError());return 3;}
 DXGI_SWAP_CHAIN_DESC d={{640,400,{60,1},DXGI_FORMAT_R8G8B8A8_UNORM},{1,0},DXGI_USAGE_RENDER_TARGET_OUTPUT,2,w,TRUE,DXGI_SWAP_EFFECT_DISCARD};
 IDXGISwapChain*s;ID3D11Device*v;ID3D11DeviceContext*c;HRESULT h=D3D11CreateDeviceAndSwapChain(0,D3D_DRIVER_TYPE_HARDWARE,0,0,0,0,D3D11_SDK_VERSION,&d,&s,&v,0,&c);
 if(FAILED(h)){printf("create %lx\n",h);return 1;}
@@ -29,7 +29,7 @@ while(on){xcb_get_image_reply_t*i=xcb_get_image_reply(c,xcb_get_image(c,2,r,320,
 printf("red %d blue %d purple %d other %d\n",n[0],n[1],n[2],n[3]);}
 C
 gcc /tmp/watch.c -o /tmp/watch -lxcb
-ls $ASSETS/dxwrapper; export VK_DRIVER_FILES DISPLAY=:9
+mkdir -p $ROOT/tmp; rm -rf $ROOT/tmp/.X11-unix; ln -s /tmp/.X11-unix $ROOT/tmp/.X11-unix; export VK_DRIVER_FILES DISPLAY=:9
 for V in $(ls $ASSETS/dxwrapper | grep -i '^dxvk' | sed 's/.tzst//'); do
  zstd -dc $ASSETS/dxwrapper/$V.tzst | tar x -C "$PREFIX/drive_c/windows"
  for x in x86_64 i686; do for sync in 0 1; do for fg in 0 1; do

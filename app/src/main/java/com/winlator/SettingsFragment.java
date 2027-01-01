@@ -44,7 +44,6 @@ import com.winlator.contentdialog.ContentDialog;
 import com.winlator.contentdialog.GamepadPlayerConfigDialog;
 import com.winlator.contentdialog.SoundFontTestDialog;
 import com.winlator.core.AppUtils;
-import com.winlator.deck.DesktopShell;
 import com.winlator.deck.GameStore;
 import com.winlator.core.ArrayUtils;
 import com.winlator.core.Callback;
@@ -117,17 +116,13 @@ public class SettingsFragment extends Fragment {
         final Context context = getContext();
         preferences = PreferenceManager.getDefaultSharedPreferences(context);
 
-        // These three count at once, without the save button.
+        // These two count at once, without the save button.
         final CheckBox cbSavePlaces = view.findViewById(R.id.CBSavePlaces);
         cbSavePlaces.setChecked(GameStore.hasPlaces(context));
         cbSavePlaces.setOnCheckedChangeListener((button, checked) -> preferences.edit().putBoolean(GameStore.PLACES, checked).apply());
         final CheckBox cbFreezeGames = view.findViewById(R.id.CBFreezeGames);
         cbFreezeGames.setChecked(GameStore.hasFreezing(context));
         cbFreezeGames.setOnCheckedChangeListener((button, checked) -> preferences.edit().putBoolean(GameStore.FREEZING, checked).apply());
-
-        final CheckBox cbModernDesktop = view.findViewById(R.id.CBModernDesktop);
-        cbModernDesktop.setChecked(DesktopShell.isWanted(context));
-        cbModernDesktop.setOnCheckedChangeListener((button, checked) -> preferences.edit().putBoolean(DesktopShell.ENABLED, checked).apply());
 
         final Spinner sSoundFont = view.findViewById(R.id.SSoundFont);
         String soundfont = preferences.getString("soundfont", null);

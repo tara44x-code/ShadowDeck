@@ -88,20 +88,10 @@ public abstract class FrozenGame {
         for (ProcessHelper.PStat process : ProcessHelper.getChildProcesses()) if (process.guestProcess) ProcessHelper.killProcess(process.pid);
     }
 
-    private static void remember(Context context, Intent next) {
-        memory(context).edit().putString("next", next.toUri(Intent.URI_INTENT_SCHEME)).putLong("nextTime", System.currentTimeMillis()).commit();
-    }
-
-    /** Ends the open desktop; the app starts anew and goes on with what is next. */
-    static void startInstead(XServerDisplayActivity desktop, Intent next) {
-        remember(desktop, next);
-        desktop.exitSession();
-    }
-
     /** Starts the app anew without the frozen game, and then what is next, if anything. */
     static void finish(Context context, Intent next) {
         XServerDisplayActivity activity = game;
-        if (next != null) remember(context, next);
+        if (next != null) memory(context).edit().putString("next", next.toUri(Intent.URI_INTENT_SCHEME)).putLong("nextTime", System.currentTimeMillis()).commit();
         forget(context);
         activity.leave();
     }

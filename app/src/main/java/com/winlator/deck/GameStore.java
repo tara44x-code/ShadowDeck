@@ -82,8 +82,6 @@ public abstract class GameStore {
     /** Maps an Android path to a Windows path, adding a drive letter (SD card, USB) when none covers it. */
     public static String toDOSPath(Container container, File file) {
         String path = file.getAbsolutePath();
-        String own = container.getRootDir().getAbsolutePath()+"/.wine/drive_c/";
-        if (path.startsWith(own)) return "C:\\"+path.substring(own.length()).replace("/", "\\");
         for (Drive drive : container.drivesIterator()) {
             String root = StringUtils.removeEndSlash(drive.path);
             if (path.startsWith(root+"/")) return drive.letter+":"+path.substring(root.length()).replace("/", "\\");

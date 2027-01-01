@@ -19,11 +19,11 @@ import org.json.JSONObject;
 import java.io.File;
 
 public abstract class WineThemeManager {
-    public enum Theme {LIGHT, DARK, VIOLET}
+    public enum Theme {LIGHT, DARK}
     public enum BackgroundType {IMAGE, COLOR}
     public static final String DEFAULT_DESKTOP_THEME = Theme.LIGHT+","+BackgroundType.IMAGE+",#0277bd";
     public static final String DEFAULT_WALLPAPER_ID = "wallpaper-4";
-    public static final String[] WALLPAPERS = {"wallpaper-4", "wallpaper-5", "wallpaper-6", "wallpaper-7", "wallpaper-8", "wallpaper-9", "wallpaper-1", "wallpaper-2", "wallpaper-3"};
+    public static final String[] WALLPAPERS = {"wallpaper-4", "wallpaper-5", "wallpaper-6", "wallpaper-7", "wallpaper-1", "wallpaper-2", "wallpaper-3"};
     /** Raised when the pictures change, so that every environment gets its wallpaper written again. */
     public static final String REVISION = "r2";
 
@@ -52,63 +52,11 @@ public abstract class WineThemeManager {
         }
     }
 
-    /** Name in the registry, number in Windows, then light, dark and violet. Null is the background colour. */
-    private static final Object[][] COLORS = {
-        {"ActiveBorder", 10, "245 245 245", "48 48 48", "238 234 251"},
-        {"ActiveTitle", 2, "96 125 139", "33 33 33", "116 48 234"},
-        {"Background", 1, null, null, null},
-        {"ButtonAlternateFace", 25, "245 245 245", "33 33 33", "238 234 251"},
-        {"ButtonDkShadow", 21, "158 158 158", "0 0 0", "120 110 165"},
-        {"ButtonFace", 15, "245 245 245", "33 33 33", "238 234 251"},
-        {"ButtonHilight", 20, "224 224 224", "48 48 48", "255 255 255"},
-        {"ButtonLight", 22, "255 255 255", "48 48 48", "246 243 255"},
-        {"ButtonShadow", 16, "158 158 158", "0 0 0", "178 168 214"},
-        {"ButtonText", 18, "0 0 0", "255 255 255", "24 18 60"},
-        {"GradientActiveTitle", 27, "96 125 139", "33 33 33", "64 96 255"},
-        {"GradientInactiveTitle", 28, "117 117 117", "33 33 33", "110 102 150"},
-        {"GrayText", 17, "158 158 158", "117 117 117", "132 124 164"},
-        {"Hilight", 13, "2 136 209", "2 136 209", "116 48 234"},
-        {"HilightText", 14, "255 255 255", "255 255 255", "255 255 255"},
-        {"HotTrackingColor", 26, "2 136 209", "2 136 209", "116 48 234"},
-        {"InactiveBorder", 11, "255 255 255", "48 48 48", "238 234 251"},
-        {"InactiveTitle", 3, "117 117 117", "33 33 33", "88 80 130"},
-        {"InactiveTitleText", 19, "200 200 200", "117 117 117", "214 208 236"},
-        {"InfoText", 23, "0 0 0", "255 255 255", "24 18 60"},
-        {"InfoWindow", 24, "255 255 255", "255 255 255", "255 255 255"},
-        {"Menu", 4, "245 245 245", "33 33 33", "248 246 255"},
-        {"MenuBar", 30, "245 245 245", "48 48 48", "238 234 251"},
-        {"MenuHilight", 29, "2 136 209", "2 136 209", "116 48 234"},
-        {"MenuText", 7, "0 0 0", "255 255 255", "24 18 60"},
-        {"Scrollbar", 0, "245 245 245", "48 48 48", "238 234 251"},
-        {"TitleText", 9, "255 255 255", "255 255 255", "255 255 255"},
-        {"Window", 5, "245 245 245", "48 48 48", "255 255 255"},
-        {"WindowFrame", 6, "158 158 158", "0 0 0", "120 110 165"},
-        {"WindowText", 8, "0 0 0", "255 255 255", "24 18 60"}
-    };
-
-    private static String value(ThemeInfo info, Object[] color) {
-        String value = (String)color[2 + info.theme.ordinal()];
-        return value != null ? value : Color.red(info.backgroundColor)+" "+Color.green(info.backgroundColor)+" "+Color.blue(info.backgroundColor);
-    }
-
-    /** The same look for a desktop that is already open, see tools/desk: wallpaper first, then the colours, which only programs started afterwards take over. */
-    public static String prepareLook(Context context, ThemeInfo info, ScreenInfo screenInfo) {
-        boolean image = info.backgroundType == BackgroundType.IMAGE;
-        // Windows' own desktop keeps the background colour it started with, so a plain one is handed over as a picture.
-        if (image) createWallpaperBMPFile(context, info.wallpaperId, screenInfo);
-        else {
-            Bitmap plain = Bitmap.createBitmap(screenInfo.width, screenInfo.height, Bitmap.Config.ARGB_8888);
-            plain.eraseColor(info.backgroundColor);
-            MSBitmap.create(plain, new File(RootFS.find(context).getRootDir(), RootFS.USER_CACHE_PATH+"/plain.bmp"));
-        }
-        StringBuilder look = new StringBuilder(RootFS.getDosUserCachePath()).append(image ? "\\wallpaper.bmp" : "\\plain.bmp").append('\n');
-        for (Object[] color : COLORS) look.append(color[1]).append(' ').append(value(info, color)).append('\n');
-        return look.toString();
-    }
-
     public static void apply(Context context, ThemeInfo themeInfo, ScreenInfo screenInfo) {
         File rootDir = RootFS.find(context).getRootDir();
         File userRegFile = new File(rootDir, RootFS.WINEPREFIX+"/user.reg");
+        String background = Color.red(themeInfo.backgroundColor)+" "+Color.green(themeInfo.backgroundColor)+" "+Color.blue(themeInfo.backgroundColor);
+
         if (themeInfo.backgroundType == BackgroundType.IMAGE) createWallpaperBMPFile(context, themeInfo.wallpaperId, screenInfo);
 
         try (WineRegistryEditor registryEditor = new WineRegistryEditor(userRegFile)) {
@@ -117,7 +65,70 @@ public abstract class WineThemeManager {
             }
             else registryEditor.removeValue("Control Panel\\Desktop", "Wallpaper");
 
-            for (Object[] color : COLORS) registryEditor.setStringValue("Control Panel\\Colors", (String)color[0], value(themeInfo, color));
+            if (themeInfo.theme == Theme.LIGHT) {
+                registryEditor.setStringValue("Control Panel\\Colors", "ActiveBorder", "245 245 245");
+                registryEditor.setStringValue("Control Panel\\Colors", "ActiveTitle", "96 125 139");
+                registryEditor.setStringValue("Control Panel\\Colors", "Background", background);
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonAlternateFace", "245 245 245");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonDkShadow", "158 158 158");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonFace", "245 245 245");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonHilight", "224 224 224");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonLight", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonShadow", "158 158 158");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonText", "0 0 0");
+                registryEditor.setStringValue("Control Panel\\Colors", "GradientActiveTitle", "96 125 139");
+                registryEditor.setStringValue("Control Panel\\Colors", "GradientInactiveTitle", "117 117 117");
+                registryEditor.setStringValue("Control Panel\\Colors", "GrayText", "158 158 158");
+                registryEditor.setStringValue("Control Panel\\Colors", "Hilight", "2 136 209");
+                registryEditor.setStringValue("Control Panel\\Colors", "HilightText", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "HotTrackingColor", "2 136 209");
+                registryEditor.setStringValue("Control Panel\\Colors", "InactiveBorder", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "InactiveTitle", "117 117 117");
+                registryEditor.setStringValue("Control Panel\\Colors", "InactiveTitleText", "200 200 200");
+                registryEditor.setStringValue("Control Panel\\Colors", "InfoText", "0 0 0");
+                registryEditor.setStringValue("Control Panel\\Colors", "InfoWindow", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "Menu", "245 245 245");
+                registryEditor.setStringValue("Control Panel\\Colors", "MenuBar", "245 245 245");
+                registryEditor.setStringValue("Control Panel\\Colors", "MenuHilight", "2 136 209");
+                registryEditor.setStringValue("Control Panel\\Colors", "MenuText", "0 0 0");
+                registryEditor.setStringValue("Control Panel\\Colors", "Scrollbar", "245 245 245");
+                registryEditor.setStringValue("Control Panel\\Colors", "TitleText", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "Window", "245 245 245");
+                registryEditor.setStringValue("Control Panel\\Colors", "WindowFrame", "158 158 158");
+                registryEditor.setStringValue("Control Panel\\Colors", "WindowText", "0 0 0");
+            }
+            else if (themeInfo.theme == Theme.DARK) {
+                registryEditor.setStringValue("Control Panel\\Colors", "ActiveBorder", "48 48 48");
+                registryEditor.setStringValue("Control Panel\\Colors", "ActiveTitle", "33 33 33");
+                registryEditor.setStringValue("Control Panel\\Colors", "Background", background);
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonAlternateFace", "33 33 33");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonDkShadow", "0 0 0");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonFace", "33 33 33");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonHilight", "48 48 48");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonLight", "48 48 48");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonShadow", "0 0 0");
+                registryEditor.setStringValue("Control Panel\\Colors", "ButtonText", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "GradientActiveTitle", "33 33 33");
+                registryEditor.setStringValue("Control Panel\\Colors", "GradientInactiveTitle", "33 33 33");
+                registryEditor.setStringValue("Control Panel\\Colors", "GrayText", "117 117 117");
+                registryEditor.setStringValue("Control Panel\\Colors", "Hilight", "2 136 209");
+                registryEditor.setStringValue("Control Panel\\Colors", "HilightText", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "HotTrackingColor", "2 136 209");
+                registryEditor.setStringValue("Control Panel\\Colors", "InactiveBorder", "48 48 48");
+                registryEditor.setStringValue("Control Panel\\Colors", "InactiveTitle", "33 33 33");
+                registryEditor.setStringValue("Control Panel\\Colors", "InactiveTitleText", "117 117 117");
+                registryEditor.setStringValue("Control Panel\\Colors", "InfoText", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "InfoWindow", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "Menu", "33 33 33");
+                registryEditor.setStringValue("Control Panel\\Colors", "MenuBar", "48 48 48");
+                registryEditor.setStringValue("Control Panel\\Colors", "MenuHilight", "2 136 209");
+                registryEditor.setStringValue("Control Panel\\Colors", "MenuText", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "Scrollbar", "48 48 48");
+                registryEditor.setStringValue("Control Panel\\Colors", "TitleText", "255 255 255");
+                registryEditor.setStringValue("Control Panel\\Colors", "Window", "48 48 48");
+                registryEditor.setStringValue("Control Panel\\Colors", "WindowFrame", "0 0 0");
+                registryEditor.setStringValue("Control Panel\\Colors", "WindowText", "255 255 255");
+            }
         }
     }
 

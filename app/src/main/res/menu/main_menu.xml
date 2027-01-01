@@ -2,7 +2,6 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <group android:checkableBehavior="single">
         <item android:icon="@drawable/icon_gamepad" android:id="@+id/menu_item_library" android:title="@string/deck_library" />
-        <item android:icon="@drawable/icon_display_settings" android:id="@+id/menu_item_desktop" android:title="@string/deck_desk" android:checkable="false" />
         <item android:icon="@drawable/icon_install" android:id="@+id/menu_item_runtimes" android:title="@string/deck_runtimes" />
         <item android:icon="@drawable/icon_screen_effect" android:id="@+id/menu_item_appearance" android:title="@string/deck_appearance" />
         <item android:icon="@drawable/icon_duplicate" android:id="@+id/menu_item_saves" android:title="@string/deck_saves" />

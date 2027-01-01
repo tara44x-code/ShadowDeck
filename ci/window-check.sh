@@ -32,32 +32,4 @@ echo 'int main(void){return 7;}' > /tmp/quit.c; x86_64-w64-mingw32-gcc -static /
 inside 'C:\fullscreen.exe'; sleep 6; inside 'C:\ShadowDeck\sdsync.exe' '"fullscreen.exe"'; sleep 14
 tr -d '\r' < "$D/ShadowDeck/sdsync.exe.log" | grep 'closed by itself, code 7' || { cat "$D/ShadowDeck/sdsync.exe.log"; fail "a trainer that quits is not noticed"; }
 wineserver -k
-
-# The desktop's helper: start a setup from an Arabic folder, copy and paste Arabic, new colours, close a window.
-wineserver -w; bash tools/desk/build.sh "$D/ShadowDeck/desk.exe" || exit 1
-python3 -c "import struct; open('$D/wall.bmp','wb').write(b'BM'+struct.pack('<IIIIiiHHIIiiII',54+1152*720*3,0,54,40,1152,720,1,24,0,4,0,0,0,0)+bytes((30,30,200))*1152*720)"
-x86_64-w64-mingw32-gcc -O1 -static -s -mwindows ci/lab/pad.c -lgdi32 -o "$D/pad.exe" || exit 1
-mkdir -p "$D/ألعاب"; echo '#include <windows.h>
-int main(int c,char**v){WCHAR d[260];GetCurrentDirectoryW(260,d);HANDLE f=CreateFileW(L"here.txt",GENERIC_WRITE,0,0,CREATE_ALWAYS,0,0);CloseHandle(f);Sleep(3000);return c>1?5:4;}' > /tmp/setup.c
-x86_64-w64-mingw32-gcc -static /tmp/setup.c -o "$D/ألعاب/setup.exe"
-inside 'C:\ShadowDeck\desk.exe' /start; sleep 5; inside 'C:\pad.exe'; sleep 5
-printf 'C:\\ألعاب\\setup.exe\n\n' > "$D/ShadowDeck/run.txt"; rm -f "$D/ShadowDeck/run.done"
-inside 'C:\ShadowDeck\desk.exe' /run; sleep 2; [ -f "$D/ShadowDeck/run.done" ] && fail "the setup was not waited for"; sleep 5
-[ "$(cat "$D/ShadowDeck/run.done")" = 4 ] && [ -f "$D/ألعاب/here.txt" ] || fail "setup: $(cat "$D/ShadowDeck/run.done")"
-printf 'C:\\missing.exe\n\n' > "$D/ShadowDeck/run.txt"; inside 'C:\ShadowDeck\desk.exe' /run; sleep 3; [ "$(cat "$D/ShadowDeck/run.done")" = failed ] || fail "a missing setup"
-xdotool mousemove 250 145 click 1; sleep 1; printf 'سلام Hello' > "$D/ShadowDeck/clip.in"; inside 'C:\ShadowDeck\desk.exe' /paste; sleep 3
-inside 'C:\ShadowDeck\desk.exe' /copy; sleep 3; echo "copied: $(cat "$D/ShadowDeck/clip.out")"
-printf 'C:\\wall.bmp\n15 238 234 251\n2 116 48 234\n1 10 20 30\n' > "$D/ShadowDeck/look.txt"; inside 'C:\ShadowDeck\desk.exe' /look; sleep 3; inside 'C:\pad.exe' new; sleep 3
-at() { import -window root -crop 1x1+$1+$2 -depth 8 rgb:- | xxd -p -u; }; paper=$(at 900 500); frame=$(at 300 250); echo "wallpaper $paper, window $frame"
-tr -d '\r' < "$D/pad.txt"; handle=$(grep -o 'window 0x[0-9a-fA-F]*' "$D/pad.txt" | head -1 | cut -d' ' -f2)
-inside 'C:\ShadowDeck\desk.exe' /close $handle; sleep 4; tr -d '\r' < "$D/pad.txt" > /tmp/pad.txt; cat /tmp/pad.txt
-grep -q 'text سلام Hello' /tmp/pad.txt || fail "paste"
-[ "$(cat "$D/ShadowDeck/clip.out")" = 'سلام Hello' ] || fail "copy"
-grep -q 'new colours 238 234 251, 116 48 234' /tmp/pad.txt || fail "colours"
-grep -q 'minimised -' /tmp/pad.txt || fail "a minimised window stays on the screen"
-grep -q 'wallpaper 11' /tmp/pad.txt || fail "wallpaper"
-[ "$paper" = 'C81E1E' ] || fail "the wallpaper was not drawn: $paper"
-[ "$frame" != 'C81E1E' ] || fail "the wallpaper was drawn over a window"
-grep -q '^closed' /tmp/pad.txt || fail "close"
-wineserver -k; echo "Desktop helper test passed"
 echo "Trainer window test passed"

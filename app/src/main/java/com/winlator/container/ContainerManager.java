@@ -6,6 +6,8 @@ import android.os.Handler;
 import com.winlator.R;
 import com.winlator.core.Callback;
 import com.winlator.core.FileUtils;
+import com.winlator.core.WineThemeManager;
+import com.winlator.deck.ClassicLook;
 import com.winlator.core.TarCompressorUtils;
 import com.winlator.core.WineInfo;
 import com.winlator.xenvironment.RootFS;
@@ -54,6 +56,7 @@ public class ContainerManager {
                             container.setRootDir(new File(homeDir, RootFS.USER+"-"+container.id));
                             JSONObject data = new JSONObject(FileUtils.readString(container.getConfigFile()));
                             container.loadData(data);
+                            ClassicLook.restore(container, WineThemeManager.getUserWallpaperFile(context));
                             containers.add(container);
                             maxContainerId = Math.max(maxContainerId, container.id);
                         }

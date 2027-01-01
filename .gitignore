@@ -8,4 +8,3 @@ local.properties
 .externalNativeBuild/
 *.iml
 app/src/main/assets/sdsync.exe
-app/src/main/assets/desk.exe

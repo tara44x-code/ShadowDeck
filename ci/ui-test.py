@@ -199,8 +199,6 @@ print(sh('shell', f'cat /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c
 def menu(item):
     sh('shell', 'input', 'tap', '40', '80' ); time.sleep(1.5)
     if not find(item): sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5)
-    # The last lines lie below the edge of this small screen.
-    if not find(item): sh('shell', 'input', 'swipe', '200', '720', '200', '420', '400'); time.sleep(1)
     tap(item)
 sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5); shot('15-menu')
 tap('Game runtimes'); wait('NVIDIA PhysX'); shot('16-runtimes'); no_crash('runtimes')
@@ -451,10 +449,10 @@ tap('إغلاق'); time.sleep(1)
 for _ in range(4):
     # A slow device sometimes misses the swipe from the edge.
     sh('shell', 'input', 'swipe', '2', '500', '700', '500', '250'); time.sleep(1.5)
-    if find('سطح مكتب ويندوز'): break
+    if find('حول التطبيق'): break
 shot('24-arabic-menu'); no_crash('arabic menu')
 time.sleep(1.5); shot('24b-arabic-menu')
-find('حول التطبيق') or sh('shell', 'input', 'swipe', '200', '720', '200', '420', '400'); tap('حول التطبيق'); wait('مهند سات لنك'); time.sleep(5); shot('70-arabic-about'); scroll_to('تراخيص البرامج مفتوحة المصدر'); shot('70b-arabic-about')
+tap('حول التطبيق'); wait('مهند سات لنك'); time.sleep(5); shot('70-arabic-about'); scroll_to('تراخيص البرامج مفتوحة المصدر'); shot('70b-arabic-about')
 menu('المكتبة'); wait('إضافة لعبة'); sh('shell', 'wm', 'size', '1504x2400'); sh('shell', 'wm', 'density', '320'); time.sleep(8); shot('80-portrait-library'); time.sleep(6); shot('80b-portrait-library')
 tap('الألعاب: ', exact=False); wait('حسب الاسم'); shot('81-sort'); tap('آخر لعبة لعبتها أولًا'); no_crash('sort')
 sh('shell', 'wm', 'size', 'reset'); sh('shell', 'wm', 'density', '240'); time.sleep(8)
@@ -494,38 +492,18 @@ w = Image.open('wallpaper.bmp').convert('RGB'); print('wallpaper', w.size, w.res
 if max(w.resize((1, 1)).getpixel((0, 0))) < 8: raise SystemExit('The wallpaper is black')
 reg = sh('shell', f'grep -A4 -i "Tomb Raider" /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/user.reg', check=False).decode(); print(reg)
 if '"RenderAPI"=dword:00000009' not in reg: raise SystemExit('Tomb Raider was not set to DirectX 9')
-# The new Windows desktop: every part of it, an installation from start to library, and a game started from it.
-drive = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c'
-def open_desktop():
-    sh('shell', 'am', 'force-stop', PKG); sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --ez ui_test true'); wait('ابدأ')
-open_desktop(); time.sleep(5); no_crash('desktop'); shot('98a-desktop')
-if not sh('shell', f'ls {drive}/ShadowDeck/desk.exe', check=False).strip(): raise SystemExit('The desktop helper is missing')
-for name in ('لوحة مفاتيح', 'كلك يمين', 'نسخ', 'لصق', 'تكبير', 'سد العالق', 'اللوحة السريعة'): wait(name, 5)
-tap('كلك يمين'); tap('تكبير'); tap('تكبير'); tap('تكبير'); tap('سد العالق'); wait('ويندوز لا يستجيب', 12, exact=False); shot('98b-desktop-stuck'); tap('إغلاق'); no_crash('stuck dialog')
-tap('ابدأ'); wait('ثبّت لعبة أو برنامج'); shot('98c-desktop-start')
-for theme, tag in (('أسود', 'd-black'), ('نيون', 'e-neon'), ('شتوي', 'f-winter')):
-    tap(theme); time.sleep(3); shot('98' + tag); no_crash(theme)
-    look = sh('shell', f'cat {drive}/ShadowDeck/look.txt').decode().splitlines(); print(theme, look[:3], len(look))
-    if len(look) != 31 or look[0].endswith('plain.bmp') != (theme == 'أسود'): raise SystemExit('The theme was not handed over')
-sh('pull', f'/data/data/{PKG}/files/rootfs/home/xuser-1/.cache/wallpaper.bmp', 'winter.bmp'); Image.open('winter.bmp').convert('RGB').save('shots/98g-winter-wallpaper.png')
-tap('مدير المهام'); time.sleep(2); shot('98h-desktop-tasks'); no_crash('task manager'); open_desktop()
-tap('ابدأ'); tap('ثبّت لعبة أو برنامج'); time.sleep(2); shot('98i-choose-setup')
-if not find('Tomb Raider GOTY'): tap('التنزيلات')
-tap('Tomb Raider GOTY'); tap('TombRaider.exe'); wait('خلص التثبيت'); shot('98j-installing'); no_crash('installing')
-print('run.txt:', sh('shell', f'cat {drive}/ShadowDeck/run.txt').decode())
-sh('shell', f"mkdir -p '{drive}/Program Files (x86)/Night Road/redist'")
-for name in ('NightRoad.exe', 'unins000.exe', 'redist/vcredist_x64.exe'): sh('push', 'sample/game.exe', f'{drive}/Program Files (x86)/Night Road/{name}')
-sh('shell', f"chmod -R 777 '{drive}/Program Files (x86)/Night Road'; printf 0 > {drive}/ShadowDeck/run.done; chmod 777 {drive}/ShadowDeck/run.done")
-wait('أي ملف يشغّل اللعبة؟'); shot('98k-found')
-if find('unins000.exe') or find('vcredist_x64.exe'): raise SystemExit('A tool was offered as the game')
-tap('NightRoad.exe'); time.sleep(2); shot('98l-name')
-b = [n for n in nodes() if n[0] in ('موافق', 'OK', 'حسنًا', 'حسناً')]; x = b[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x[3]) // 2)); time.sleep(5); shot('98m-added'); no_crash('added from the desktop')
-entry = [l for l in sh('shell', f"grep -l NightRoad.exe {drive}/users/xuser/Desktop/*.desktop", check=False).decode().splitlines() if l]
-if len(entry) != 1 or 'exePath=C:\\' not in sh('shell', f"cat '{entry[0]}'").decode(): raise SystemExit('The installed game is not in the library: ' + str(entry))
-tap('Tomb Raider GOTY'); time.sleep(10); shot('98n-started-from-desktop'); no_crash('game from the desktop')
-# The classic one can be had back, and lasts until the settings bring the new one again.
-open_desktop(); tap('ابدأ'); tap('الواجهة الكلاسيكية'); time.sleep(2); shot('98o-classic-ask')
-b = [n for n in nodes() if n[0] in ('موافق', 'OK', 'حسنًا', 'حسناً')]; x = b[-1][2]; sh('shell', 'input', 'tap', str((x[0] + x[2]) // 2), str((x[1] + x[3]) // 2)); time.sleep(8)
-sh('shell', 'am', 'force-stop', PKG); sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --ez ui_test true'); time.sleep(8); shot('98p-classic'); no_crash('classic desktop')
-if find('ابدأ'): raise SystemExit('The classic desktop still has the new bar')
+
+# An environment that version 1.10.2 has marked gets its old look back, and the desktop opens as in 1.9.2.
+import json
+home = f'/data/data/{PKG}/files/rootfs/home/xuser-1'
+config = sh('shell', f'ls {home}/.container').decode().strip()
+sh('shell', 'am', 'force-stop', PKG); sh('pull', config, 'container.json'); data = json.load(open('container.json'))
+data['desktopTheme'] = 'VIOLET,IMAGE,#2b2468,wallpaper-8'; data.setdefault('extraData', {})['deckLook'] = '1'; json.dump(data, open('container.json', 'w'))
+owner = sh('shell', f'stat -c %u:%g {config}').decode().strip(); sh('push', 'container.json', config); sh('shell', f'chown {owner} {config}; chmod 600 {config}; mkdir -p {home}/.wine/drive_c/ShadowDeck; touch {home}/.wine/drive_c/ShadowDeck/desk.exe; chown -R {owner} {home}/.wine/drive_c/ShadowDeck')
+sh('shell', f'am start -n {PKG}/com.winlator.MainActivity'); time.sleep(8); no_crash('library after 1.10.2'); shot('99a-library-after')
+sh('shell', 'am', 'force-stop', PKG); sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --ez ui_test true'); time.sleep(10); no_crash('classic desktop'); shot('99b-classic')
+sh('pull', config, 'container.json'); data = json.load(open('container.json')); print('theme now:', data['desktopTheme'], data['extraData'])
+if not data['desktopTheme'].startswith('LIGHT,IMAGE,#0277bd') or 'deckLook' in data['extraData']: raise SystemExit('The former look was not taken out')
+if sh('shell', f'ls {home}/.wine/drive_c/ShadowDeck/desk.exe', check=False).strip().endswith(b'desk.exe') : raise SystemExit('The former helper is still there')
+if find('ابدأ'): raise SystemExit('The new bar is still there')
 print('UI test passed')

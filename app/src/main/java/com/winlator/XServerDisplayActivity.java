@@ -66,7 +66,6 @@ import com.winlator.core.WineStartMenuCreator;
 import com.winlator.core.WineThemeManager;
 import com.winlator.core.WineUtils;
 import com.winlator.deck.ControllerWatcher;
-import com.winlator.deck.DesktopShell;
 import com.winlator.deck.GameStore;
 import com.winlator.deck.GyroController;
 import com.winlator.deck.GyroSettings;
@@ -153,8 +152,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private final EnvVars envVars = new EnvVars();
     private EnvVars overrideEnvVars;
     private ClipboardManager clipboardManager;
-    private DesktopShell desktopShell;
-    private boolean hasOwnDesktop;
     private SharedPreferences preferences;
     private final WinHandler winHandler = new WinHandler(this);
     private float globalCursorSpeed = 1.0f;
@@ -323,9 +320,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
         });
 
-        // A desktop session, not a game and not a single program.
-        hasOwnDesktop = container != null && shortcut == null && !getIntent().hasExtra("exec_path") && DesktopShell.isWanted(this) && DesktopShell.prepare(this, container);
-        menu.findItem(R.id.menu_item_quick_panel).setVisible(shortcut != null || hasOwnDesktop);
         setupUI();
         if (shortcut != null) {
             gameSession = new GameSession(shortcut, xServerView);
@@ -416,7 +410,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (quickPanel != null) quickPanel.setVisible(!isInPictureInPictureMode);
-        if (desktopShell != null) desktopShell.setVisible(!isInPictureInPictureMode);
         ForegroundService.setPipMode(isInPictureInPictureMode);
     }
 
@@ -425,7 +418,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (controllerWatcher != null) controllerWatcher.stop();
         if (gyroController != null) gyroController.stop();
         if (perfMeter != null) perfMeter.stop();
-        if (desktopShell != null) desktopShell.stop();
         if (sessionLog != null) sessionLog.close();
         if (trainerSynced) TrainerStore.saveReport(shortcut);
         winHandler.stop();
@@ -442,7 +434,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             quickPanel.close();
             return;
         }
-        if (desktopShell != null && desktopShell.onBack()) return;
         if (environment != null) {
             if (!drawerLayout.isDrawerOpen(GravityCompat.START)) {
                 drawerLayout.openDrawer(GravityCompat.START);
@@ -458,7 +449,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             case R.id.menu_item_quick_panel:
                 drawerLayout.closeDrawers();
                 if (quickPanel != null) quickPanel.open();
-                if (desktopShell != null) desktopShell.reveal(true);
                 break;
             case R.id.menu_item_keyboard:
                 AppUtils.showKeyboard(this);
@@ -559,11 +549,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     /** From the menu, or because the game ended by itself. */
-    /** Ends the session as its menu does. */
-    public void exitSession() {
-        exit();
-    }
-
     private void exit() {
         if (!closing.compareAndSet(false, true)) return;
         if (gameSession == null) {
@@ -676,7 +661,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         if (container != null) {
             if (shortcut != null || getHUDMode() == FrameRating.Mode.FULL.ordinal()) envVars.put("X11_WND_GPU_INFO", "1");
 
-            String desktopName = shortcut != null || getIntent().hasExtra("exec_path") ? "nogui" : hasOwnDesktop ? "deck" : "shell";
+            String desktopName = shortcut != null || getIntent().hasExtra("exec_path") ? "nogui" : "shell";
             String guestExecutable = wineInfo.loaderName()+" explorer /desktop="+desktopName+","+xServer.screenInfo+" "+getWineStartCommand();
             guestProgramLauncherComponent.setGuestExecutable(guestExecutable);
 
@@ -825,8 +810,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         }
 
         if (shortcut != null) setupQuickPanel(rootView, renderer);
-
-        if (hasOwnDesktop) desktopShell = new DesktopShell(this, rootView, container, xServer, winHandler);
 
         if (MainActivity.DEBUG_MODE) rootView.addView(AppUtils.createDebugMsgTextView(this));
         AppUtils.observeSoftKeyboardVisibility(drawerLayout, renderer::setScreenOffsetYRelativeToCursor);
@@ -1344,7 +1327,6 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             cmdArgs = "/dir "+StringUtils.escapeDOSPath(execDir)+" \""+filename+"\""+execArgs;
         }
 
-        if (cmdArgs.isEmpty() && hasOwnDesktop) cmdArgs = "/dir C:\\ShadowDeck \"desk.exe\" /start";
         if (cmdArgs.isEmpty()) cmdArgs = "/dir C:\\windows \"wfm.exe\"";
 
         if (overrideEnvVars != null && overrideEnvVars.has("EXTRA_EXEC_ARGS")) {

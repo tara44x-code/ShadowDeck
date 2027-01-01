@@ -239,6 +239,9 @@ static const char* createImage(FrameGenerator* fg, int index, int width, int hei
     /* What the engine asks for, and what drawing with OpenGL needs on top. */
     desc.usage = (index == FG_IMAGE_GENERATED ? fg->info.output_ahb_usage : fg->info.input_ahb_usage)
         | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT;
+#ifdef FRAME_GENERATOR_TEST
+    desc.usage |= FRAME_GENERATOR_TEST;
+#endif
     if (AHardwareBuffer_allocate(&desc, &fg->buffers[index]) != 0) {
         /* Some systems do not know this flag for pictures and can write to them from shaders all the same. */
         desc.usage &= ~AHARDWAREBUFFER_USAGE_GPU_DATA_BUFFER;

@@ -1,7 +1,9 @@
 /* The app's bridge to the engine, on a real Android, with the same kinds of buffers as the app:
  *   host_test LIBRARY DLL [other.dll ...]
  * A "game" shows red and blue in turn, with a green corner that never moves. */
-#define FRAME_GENERATOR_TEST
+/* The emulator keeps a picture twice, once for OpenGL and once for Vulkan, and does not bring the second up to date by
+ * itself. Real devices have one memory for both. So here a picture is carried over by the processor, which needs these flags. */
+#define FRAME_GENERATOR_TEST (AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN | AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN)
 #include "../../app/src/main/cpp/winlator/src/frame_generator.c"
 #include <time.h>
 
@@ -44,6 +46,12 @@ static int seen(GLuint texture, int x, int y) {
     GLuint framebuffer = attach(texture); unsigned char p[4]; glReadPixels(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, p); glDeleteFramebuffers(1, &framebuffer);
     return p[0] << 16 | p[1] << 8 | p[2];
 }
+static void carry(AHardwareBuffer* buffer) {
+    void* data; static unsigned char copy[4096 * H];
+    AHardwareBuffer_Desc desc; AHardwareBuffer_describe(buffer, &desc); size_t size = desc.stride * 4 * H;
+    CHECK(AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN, -1, NULL, &data) == 0, "cannot read"); memcpy(copy, data, size); AHardwareBuffer_unlock(buffer, NULL);
+    CHECK(AHardwareBuffer_lock(buffer, AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN, -1, NULL, &data) == 0, "cannot write"); memcpy(data, copy, size); AHardwareBuffer_unlock(buffer, NULL);
+}
 static int near(int a, int b) { for (int i = 0; i < 24; i += 8) if (abs((a >> i & 255) - (b >> i & 255)) > 6) return 0; return 1; }
 
 int main(int argc, char** argv) {
@@ -79,6 +87,7 @@ int main(int argc, char** argv) {
             use(screen); printf(", shared from the other side %06x", seen(fg->textures[0], W / 2, H / 2)); fd = fg_show(fg, 0, window); fg_wait(fd, 1000); printf(", window %06x\n", seen(window, W / 2, H / 2)); }
         for (int i = 0; i < 24; i++) {
             use(game); draw(pixmap, i); int taken = fg_take(fg, pixmap, i); CHECK(taken != -2, "the game's picture cannot be read");
+            CHECK(fg_wait(taken, 1000), "copy"); taken = -1; carry(fg_image(fg, i & 1));
             use(screen); start = now(); int ready, done; text[0] = 0;
             CHECK(fg_generate(fg, taken, i >= 2, &ready, &done, text, sizeof(text)), "frame %d: %s", i, text);
             if (!round && i < 3) { fg->wait(fg->context, 1000000000ull); printf("frame %d after the engine: shared %06x %06x, generated %06x\n", i, seen(fg->textures[0], W / 2, H / 2), seen(fg->textures[1], W / 2, H / 2), seen(fg->textures[2], W / 2, H / 2)); }

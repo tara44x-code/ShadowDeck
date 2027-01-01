@@ -35,4 +35,4 @@ zstd -dc $ASSETS/dxwrapper/dxvk-2.4.1.tzst | tar x -C "$PREFIX/drive_c/windows"
 ls -la $ROOT/opt/wine/lib/wine/x86_64-unix | grep -i "x11\|vulkan\|win32u"
 strings -a $ROOT/opt/wine/lib/wine/x86_64-unix/winex11.so | grep -i "vulkan\|surface\|xcb" | head -40
 env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDEBUG=+vulkan,+x11drv,+xrender WINEDLLOVERRIDES="d3d11,dxgi=n" timeout 100 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "C:\\d3d-x86_64.exe" 20 0 > /tmp/o 2>&1 & sleep 25; DISPLAY=:9 xwininfo -root -tree | head -30; wait $!
-echo "=== TRACE"; grep -i "vulkan\|vk\|surface\|client_window\|error" /tmp/o | grep -v "info:\|get_proc\|GetInstanceProc\|extension" | tail -60 | cut -c1-260
+echo "=== TRACE"; grep -i "surface\|x11drv\|whole_window\|client_window\|display\|err:" /tmp/o | grep -v "_KHR \|info:\|ProcAddr\|extension" | head -90 | cut -c1-240

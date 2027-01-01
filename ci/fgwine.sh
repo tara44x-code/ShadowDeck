@@ -32,7 +32,6 @@ gcc /tmp/watch.c -o /tmp/watch -lxcb
 mkdir -p $ROOT/tmp; rm -rf $ROOT/tmp/.X11-unix; ln -s /tmp/.X11-unix $ROOT/tmp/.X11-unix; export VK_DRIVER_FILES DISPLAY=:9
 Xvfb :8 -screen 0 800x600x24 +extension DRI3 +extension Present > /tmp/xvfb8 2>&1 & sleep 1; DISPLAY=:8 xdpyinfo | grep -i "dri3\|present\|shm\|randr\|xfixes"; ls $ROOT/usr/lib | grep -i "xcb\|X11\|drm" | tr "\n" " "
 zstd -dc $ASSETS/dxwrapper/dxvk-2.4.1.tzst | tar x -C "$PREFIX/drive_c/windows"
-ls -la $ROOT/opt/wine/lib/wine/x86_64-unix | grep -i "x11\|vulkan\|win32u"
-strings -a $ROOT/opt/wine/lib/wine/x86_64-unix/winex11.so | grep -i "vulkan\|surface\|xcb" | head -40
-env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDEBUG=+vulkan,+x11drv,+xrender WINEDLLOVERRIDES="d3d11,dxgi=n" timeout 100 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "C:\\d3d-x86_64.exe" 20 0 > /tmp/o 2>&1 & sleep 25; DISPLAY=:9 xwininfo -root -tree | head -30; wait $!
-echo "=== TRACE"; grep "^0024" /tmp/o | grep -i "vulkan_surface\|Win32Surface\|created surface\|SurfaceCapab\|SurfaceSupport\|SurfaceFormats\|SurfacePresent\|error_handler\|client_window\|destroy_whole\|CreateSwapchain\|lost" | grep -v ProcAddr | head -60 | cut -c1-260
+go() { env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDLLOVERRIDES="d3d11,dxgi=n" timeout 60 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "$@"; cat "$PREFIX/drive_c/out.txt"; rm -f "$PREFIX/drive_c/out.txt"; }
+echo "=== TRACE"; WINEDEBUG=+seh,+win,+class go 'C:\d3d-x86_64.exe' 20 0 > /tmp/o 2>&1; grep "^0024" /tmp/o | grep -n -i "seh\|createwindow\|class" | grep -v "RtlVirtualUnwind\|unwind" | tail -45 | cut -c1-230; tail -3 /tmp/o
+echo "=== HANDLER"; export WINEDEBUG=-all,err+all; go explorer /desktop=nogui,800x600 'C:\windows\winhandler.exe' /dir 'C:\' '"d3d-x86_64.exe" 20 0' 2>&1 | tail -5

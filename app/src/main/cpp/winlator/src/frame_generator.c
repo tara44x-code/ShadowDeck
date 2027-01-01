@@ -233,29 +233,36 @@ static void releaseImages(FrameGenerator* fg) {
     fg->width = fg->height = 0;
 }
 
-static bool createImage(FrameGenerator* fg, int index, int width, int height) {
+/* Returns what went wrong, or NULL. */
+static const char* createImage(FrameGenerator* fg, int index, int width, int height) {
     AHardwareBuffer_Desc desc = {.width = width, .height = height, .layers = 1, .format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM};
     /* What the engine asks for, and what drawing with OpenGL needs on top. */
     desc.usage = (index == FG_IMAGE_GENERATED ? fg->info.output_ahb_usage : fg->info.input_ahb_usage)
         | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT;
-    if (AHardwareBuffer_allocate(&desc, &fg->buffers[index]) != 0) return false;
+    if (AHardwareBuffer_allocate(&desc, &fg->buffers[index]) != 0) {
+        /* Some systems do not know this flag for pictures and can write to them from shaders all the same. */
+        desc.usage &= ~AHARDWAREBUFFER_USAGE_GPU_DATA_BUFFER;
+        if (AHardwareBuffer_allocate(&desc, &fg->buffers[index]) != 0) return "No memory for the shared pictures";
+        LOG("Frame generation: shared picture %d without the flag for data", index);
+    }
     EGLClientBuffer client = eglGetNativeClientBufferANDROID(fg->buffers[index]);
     const EGLint attributes[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
     fg->images[index] = client ? eglCreateImageKHR(eglGetDisplay(EGL_DEFAULT_DISPLAY), EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, client, attributes) : NULL;
-    if (!fg->images[index]) return false;
+    if (!fg->images[index]) return "OpenGL does not take the shared pictures";
     while (glGetError() != GL_NO_ERROR) {}
     glGenTextures(1, &fg->textures[index]);
     glBindTexture(GL_TEXTURE_2D, fg->textures[index]);
     glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, fg->images[index]);
     glBindTexture(GL_TEXTURE_2D, 0);
-    return glGetError() == GL_NO_ERROR;
+    return glGetError() == GL_NO_ERROR ? NULL : "OpenGL cannot use the shared pictures";
 }
 
 bool fg_resize(FrameGenerator* fg, int width, int height, char* error, int errorSize) {
     releaseImages(fg);
     for (int i = 0; i < FG_IMAGE_COUNT; i++) {
-        if (createImage(fg, i, width, height)) continue;
-        fail(error, errorSize, "The shared pictures could not be made");
+        const char* problem = createImage(fg, i, width, height);
+        if (!problem) continue;
+        fail(error, errorSize, problem);
         releaseImages(fg);
         return false;
     }

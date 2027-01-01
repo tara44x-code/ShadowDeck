@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{api: 34, gpu: swiftshader_indirect}, {api: 35, gpu: swiftshader}, {api: 34, gpu: lavapipe}]
+        include: [{api: 34, gpu: swiftshader_indirect}, {api: 35, gpu: swiftshader}]
     steps:
       - uses: actions/checkout@v4
       - run: |

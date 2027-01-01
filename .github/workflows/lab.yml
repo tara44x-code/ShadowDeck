@@ -8,6 +8,10 @@ jobs:
   lab:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{api: 34, gpu: swiftshader_indirect}, {api: 35, gpu: swiftshader}, {api: 34, gpu: lavapipe}]
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -17,9 +21,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim
           script: bash ci/framegen/on-device.sh /tmp/fg/test

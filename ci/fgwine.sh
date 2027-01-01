@@ -9,7 +9,7 @@ cat > /tmp/d3d.c <<'C'
 #include <d3d11.h>
 #include <stdio.h>
 int main(int argc,char**argv){freopen("C:\\out.txt","w",stdout);setvbuf(stdout,0,_IONBF,0);int frames=atoi(argv[1]),sync=atoi(argv[2]);
-HWND w=CreateWindowA("STATIC","t",WS_POPUP|WS_VISIBLE,0,0,640,400,0,0,0,0);if(!w){printf("window %lu\n",GetLastError());return 3;}
+HWND w=CreateWindowA("STATIC","t",WS_POPUP|WS_VISIBLE,0,0,640,400,0,0,0,0);if(!IsWindow(w)){printf("window %p\n",w);w=FindWindowA("STATIC","t");printf("found %p\n",w);}
 DXGI_SWAP_CHAIN_DESC d={{640,400,{60,1},DXGI_FORMAT_R8G8B8A8_UNORM},{1,0},DXGI_USAGE_RENDER_TARGET_OUTPUT,2,w,TRUE,DXGI_SWAP_EFFECT_DISCARD};
 IDXGISwapChain*s;ID3D11Device*v;ID3D11DeviceContext*c;HRESULT h=D3D11CreateDeviceAndSwapChain(0,D3D_DRIVER_TYPE_HARDWARE,0,0,0,0,D3D11_SDK_VERSION,&d,&s,&v,0,&c);
 if(FAILED(h)){printf("create %lx\n",h);return 1;}
@@ -31,6 +31,12 @@ C
 gcc /tmp/watch.c -o /tmp/watch -lxcb
 mkdir -p $ROOT/tmp; rm -rf $ROOT/tmp/.X11-unix; ln -s /tmp/.X11-unix $ROOT/tmp/.X11-unix; export VK_DRIVER_FILES DISPLAY=:9
 Xvfb :8 -screen 0 800x600x24 +extension DRI3 +extension Present > /tmp/xvfb8 2>&1 & sleep 1; DISPLAY=:8 xdpyinfo | grep -i "dri3\|present\|shm\|randr\|xfixes"; ls $ROOT/usr/lib | grep -i "xcb\|X11\|drm" | tr "\n" " "
-zstd -dc $ASSETS/dxwrapper/dxvk-2.4.1.tzst | tar x -C "$PREFIX/drive_c/windows"
-go() { env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDLLOVERRIDES="d3d11,dxgi=n" timeout 60 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" "$@"; cat "$PREFIX/drive_c/out.txt"; rm -f "$PREFIX/drive_c/out.txt"; }
-echo "=== TRACE"; WINEDEBUG=+seh,+win,+class,+loaddll,+vulkan go 'C:\\d3d-x86_64.exe' 20 0 > /tmp/o 2>&1; grep "^0024" /tmp/o > /tmp/o2; N=$(grep -n "X11DRV_vulkan_surface_create" /tmp/o2 | head -1 | cut -d: -f1); head -$N /tmp/o2 | tail -45 | cut -c1-240; grep -n "c0000005" /tmp/o2 | head -5 | cut -c1-200; grep loaddll /tmp/o2 | grep -i "user32\|win32u\|gdi32\|d3d11\|dxgi\|winevulkan" | cut -c1-200
+zstd -dc $ASSETS/graphics_driver/gladio*.tzst | tar x --keep-directory-symlink -C $ROOT; rm -f $ROOT/usr/share/vulkan/icd.d/*; ls -la $ROOT/usr/lib | grep libGL
+for V in $(ls $ASSETS/dxwrapper | grep -i '^dxvk' | sed 's/.tzst//'); do
+ zstd -dc $ASSETS/dxwrapper/$V.tzst | tar x -C "$PREFIX/drive_c/windows"
+ for x in x86_64 i686; do for sync in 0 1; do for fg in 0 1; do
+  D=/tmp/fg/w-$V-$x-$sync-$fg; mkdir -p $D; /tmp/watch > $D/seen & P=$!
+  env LD_LIBRARY_PATH="$ROOT/usr/lib:/usr/lib/aarch64-linux-gnu" PATH="$ROOT/opt/wine/bin:$ROOT/usr/local/bin:$ROOT/usr/bin:/usr/bin:/bin" WINEDEBUG=-all,err+all WINEDLLOVERRIDES="d3d11,dxgi,d3d10core,d3d9=n" DXVK_LOG_LEVEL=info DXVK_LOG_PATH=none $([ $fg = 1 ] && echo SHADOWDECK_FG=1) SHADOWDECK_FG_ANY=1 SHADOWDECK_FG_DIR=$D SHADOWDECK_FG_DLL=/tmp/fg/stand-in.dll VK_ADD_IMPLICIT_LAYER_PATH=/tmp/fg/layer timeout 150 "$ROOT/usr/local/bin/box64" "$ROOT/opt/wine/bin/wine" explorer /desktop=nogui,800x600 "C:\\d3d-$x.exe" 90 $sync > $D/out 2>&1; cat "$PREFIX/drive_c/out.txt" >> $D/out; rm -f "$PREFIX/drive_c/out.txt"
+  c=$?; kill $P; wait $P 2>/dev/null; echo "=== $V $x sync=$sync fg=$fg exit $c: $(grep presented $D/out | tr -d '\r') | $(cat $D/seen) | $([ -f $D/state ] && python3 -c "import struct;print('state %d real %d generated %d' % struct.unpack('<4xIQQ',open('$D/state','rb').read()))") $(cat $D/reason 2>/dev/null)"
+  grep -q presented $D/out || tail -12 $D/out | cut -c1-300
+ done; done; done; done

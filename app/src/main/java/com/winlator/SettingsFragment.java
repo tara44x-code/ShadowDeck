@@ -44,7 +44,9 @@ import com.winlator.contentdialog.ContentDialog;
 import com.winlator.contentdialog.GamepadPlayerConfigDialog;
 import com.winlator.contentdialog.SoundFontTestDialog;
 import com.winlator.core.AppUtils;
+import com.winlator.deck.FrameGen;
 import com.winlator.deck.GameStore;
+import com.winlator.deck.LosslessFile;
 import com.winlator.core.ArrayUtils;
 import com.winlator.core.Callback;
 import com.winlator.core.DefaultVersion;
@@ -77,6 +79,7 @@ public class SettingsFragment extends Fragment {
     public static final String DEFAULT_WINE_DEBUG_CHANNELS = "warn,err,fixme";
     public static final byte APP_THEME_LIGHT = 0;
     public static final byte APP_THEME_DARK = 1;
+    private static final int LOSSLESS_REQUEST_CODE = 61;
     private Callback<Uri> selectWineFileCallback;
     private PreloaderDialog preloaderDialog;
     private SharedPreferences preferences;
@@ -107,6 +110,50 @@ public class SettingsFragment extends Fragment {
             }
             selectWineFileCallback = null;
         }
+        else if (requestCode == LOSSLESS_REQUEST_CODE && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) takeLossless(data.getData());
+    }
+
+    /** The file counts as soon as it is chosen, without the save button. */
+    private void setupLossless(View view) {
+        final Context context = getContext();
+        boolean ready = LosslessFile.isReady(context);
+        TextView state = view.findViewById(R.id.TVLosslessState);
+        state.setText(ready ? context.getString(R.string.deck_lossless_ready)+" ("+StringUtils.formatBytes(LosslessFile.file(context).length())+")" : context.getString(R.string.deck_lossless_none));
+        TextView choose = view.findViewById(R.id.BTLosslessChoose);
+        choose.setText(ready ? R.string.deck_lossless_replace : R.string.deck_lossless_choose);
+        choose.setOnClickListener((v) -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            // Files of this kind have no type of their own in Android.
+            intent.setType("*/*");
+            startActivityForResult(intent, LOSSLESS_REQUEST_CODE);
+        });
+        View delete = view.findViewById(R.id.BTLosslessDelete);
+        delete.setVisibility(ready ? View.VISIBLE : View.GONE);
+        delete.setOnClickListener((v) -> ContentDialog.confirm(context, R.string.deck_lossless_delete_ask, () -> {
+            LosslessFile.delete(context);
+            setupLossless(view);
+        }));
+    }
+
+    private void takeLossless(Uri uri) {
+        final Activity activity = getActivity();
+        preloaderDialog.show(R.string.deck_lossless_checking);
+        new Thread(() -> {
+            LosslessFile.Check check = LosslessFile.take(activity.getApplicationContext(), uri);
+            activity.runOnUiThread(() -> {
+                preloaderDialog.close();
+                if (getView() == null) return;
+                setupLossless(getView());
+                if (check == LosslessFile.Check.OK) AppUtils.showToast(activity, R.string.deck_lossless_ready);
+                else {
+                    ContentDialog dialog = new ContentDialog(activity);
+                    dialog.setTitle(R.string.deck_lossless_refused);
+                    dialog.setMessage(activity.getString(FrameGen.explain(check)));
+                    dialog.show();
+                }
+            });
+        }).start();
     }
 
     @Nullable
@@ -115,6 +162,8 @@ public class SettingsFragment extends Fragment {
         View view = inflater.inflate(R.layout.settings_fragment, container, false);
         final Context context = getContext();
         preferences = PreferenceManager.getDefaultSharedPreferences(context);
+
+        setupLossless(view);
 
         // These two count at once, without the save button.
         final CheckBox cbSavePlaces = view.findViewById(R.id.CBSavePlaces);

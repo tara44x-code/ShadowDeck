@@ -52,6 +52,7 @@ public class QuickPanel {
     private View panel;
     private TextView measureView;
     private String measureText;
+    private FrameGenWatch frameGen;
     private boolean trainerStarted;
     private static final int LONGEST_RECORDING = 30;
     private Macro.Recorder recorder;
@@ -284,6 +285,7 @@ public class QuickPanel {
         }
         ViewGroup chips = (ViewGroup)DeckUi.chips(context, labels, selected, (index) -> applyLimit(FPS[index]));
         section(column, R.string.deck_fps_limit, 0, chips);
+        if (frameGen != null) column.addView(DeckUi.text(context, frameGen.describe(), 14, DeckUi.TEXT, false), DeckUi.fill(context, 8));
 
         measureView = DeckUi.text(context, measureText != null ? measureText : context.getString(R.string.deck_measure_hint), 14, DeckUi.TEXT_DIM, false);
         column.addView(measureView, DeckUi.fill(context, 10));
@@ -307,6 +309,10 @@ public class QuickPanel {
         }));
     }
 
+    public void setFrameGen(FrameGenWatch frameGen) {
+        this.frameGen = frameGen;
+    }
+
     private void applyLimit(int fps) {
         GameStore.setFpsLimit(shortcut, fps);
         shortcut.saveData();
@@ -319,6 +325,7 @@ public class QuickPanel {
         handle.setText("⚡");
         File file = meter.saveTo(new File(GameStore.userDir("Logs"), shortcut.name+".fps.csv"));
         StringBuilder text = new StringBuilder(context.getString(R.string.deck_measure_result, format(result.average), format(result.stable), format(result.minimum)));
+        if (result.shown > 0) text.append('\n').append(context.getString(R.string.deck_framegen_measured, format(result.shown)));
         if (result.suggestedLimit > 0) text.append('\n').append(context.getString(R.string.deck_measure_suggest, result.suggestedLimit));
         else text.append('\n').append(context.getString(R.string.deck_measure_too_low));
         if (result.gpuLoad >= 90) text.append('\n').append(context.getString(R.string.deck_measure_gpu, result.gpuLoad));

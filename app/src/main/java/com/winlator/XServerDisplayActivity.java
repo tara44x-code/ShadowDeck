@@ -69,6 +69,9 @@ import com.winlator.deck.ControllerWatcher;
 import com.winlator.deck.GameStore;
 import com.winlator.deck.GyroController;
 import com.winlator.deck.GyroSettings;
+import com.winlator.deck.FrameGen;
+import com.winlator.deck.FrameGenState;
+import com.winlator.deck.FrameGenWatch;
 import com.winlator.deck.PerfMeter;
 import com.winlator.deck.PointerShapes;
 import com.winlator.deck.AddressFix;
@@ -165,6 +168,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private ControllerWatcher controllerWatcher;
     private GyroController gyroController;
     private PerfMeter perfMeter;
+    private FrameGenWatch frameGenWatch;
     private QuickPanel quickPanel;
     private ArrayList<Macro> macros = new ArrayList<>();
     private boolean uiTest = false;
@@ -414,6 +418,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        if (frameGenWatch != null) frameGenWatch.onLeft();
+    }
+
+    @Override
     protected void onDestroy() {
         if (controllerWatcher != null) controllerWatcher.stop();
         if (gyroController != null) gyroController.stop();
@@ -551,6 +561,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     /** From the menu, or because the game ended by itself. */
     private void exit() {
         if (!closing.compareAndSet(false, true)) return;
+        if (frameGenWatch != null) frameGenWatch.stop(gameSession != null && gameSession.hasFault());
         if (gameSession == null) {
             leave();
             return;
@@ -675,6 +686,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (shortcut != null) {
                 GameFixes.apply(shortcut);
                 DirectX.apply(shortcut, envVars);
+                startFrameGen();
             }
             // Only games with a trainer: everything else keeps running exactly as before.
             boolean hasTrainer = shortcut != null && TrainerStore.file(shortcut) != null;
@@ -740,6 +752,24 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         audioDriver = null;
         audioDriverConfig = null;
         wincomponents = null;
+    }
+
+    /** Nothing at all happens here for games that have it switched off. */
+    private void startFrameGen() {
+        if (!FrameGen.isOn(shortcut)) return;
+        FrameGenState state = FrameGen.prepare(this, shortcut, envVars);
+        String note = shortcut.getExtra(FrameGen.NOTE);
+        if (sessionLog != null) sessionLog.call(state != null ? "Frame generation 2x: layer added" : "Frame generation 2x not started: "+note);
+        if (state == null) AppUtils.showToast(this, getString(R.string.deck_framegen_failed, note));
+        xServer.frameGen = state;
+        if (state == null) return;
+        runOnUiThread(() -> {
+            perfMeter.setFrameGen(state);
+            if (frameRating != null) frameRating.setFrameGen(state);
+            frameGenWatch = new FrameGenWatch(this, shortcut, state, sessionLog);
+            quickPanel.setFrameGen(frameGenWatch);
+            applyRefreshRate(GameStore.getFpsLimit(shortcut));
+        });
     }
 
     private void setupUI() {
@@ -909,6 +939,15 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     /** 40 frames on a 60 Hz panel stutter; a multiple of the limit shows every frame equally long. */
     private void applyRefreshRate(int fps) {
         Display display = getWindowManager().getDefaultDisplay();
+        // With generation twice as many frames reach the screen, as long as it can show that many.
+        Display.Mode best = xServer.frameGen != null && fps > 0 ? findMode(display, fps * 2) : null;
+        if (best == null) best = findMode(display, fps);
+        android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
+        params.preferredDisplayModeId = best != null ? best.getModeId() : 0;
+        getWindow().setAttributes(params);
+    }
+
+    private Display.Mode findMode(Display display, int fps) {
         Display.Mode current = display.getMode();
         Display.Mode best = null;
         for (Display.Mode mode : display.getSupportedModes()) {
@@ -917,9 +956,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             if (rate > 144 || (fps > 0 && rate % fps != 0)) continue;
             if (best == null || mode.getRefreshRate() > best.getRefreshRate()) best = mode;
         }
-        android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
-        params.preferredDisplayModeId = best != null ? best.getModeId() : 0;
-        getWindow().setAttributes(params);
+        return best;
     }
 
     private void startTrainer() {

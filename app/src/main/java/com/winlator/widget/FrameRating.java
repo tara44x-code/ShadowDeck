@@ -14,6 +14,7 @@ import com.winlator.R;
 import com.winlator.box64.Box64Utils;
 import com.winlator.core.CPUStatus;
 import com.winlator.core.StringUtils;
+import com.winlator.deck.FrameGenState;
 import com.winlator.deck.PerfMeter;
 
 import java.util.Locale;
@@ -33,6 +34,10 @@ public class FrameRating extends FrameLayout implements Runnable {
     private String cpuInfo = null;
     private byte tick = 0;
     private volatile String gpuName;
+    private volatile FrameGenState frameGen;
+    private long realBefore;
+    /** Below zero while every frame on the screen is one the game has made. */
+    private float realFPS = -1;
 
     public FrameRating(Context context) {
         this(context, null);
@@ -101,6 +106,10 @@ public class FrameRating extends FrameLayout implements Runnable {
         post(() -> ((TextView)gpuPanel.getChildAt(1)).setText(gpuInfo));
     }
 
+    public void setFrameGen(FrameGenState frameGen) {
+        this.frameGen = frameGen;
+    }
+
     public void reset() {
         frameCount = 0;
         lastTime = SystemClock.elapsedRealtime();
@@ -112,6 +121,11 @@ public class FrameRating extends FrameLayout implements Runnable {
         long time = SystemClock.elapsedRealtime();
         if (time >= lastTime + 500) {
             lastFPS = ((float)(frameCount * 1000) / (time - lastTime));
+            if (frameGen != null) {
+                long real = frameGen.realFrames();
+                realFPS = frameGen.isActive(System.nanoTime()) ? (float)((real - realBefore) * 1000) / (time - lastTime) : -1;
+                realBefore = real;
+            }
             post(this);
             lastTime = time;
             frameCount = 0;
@@ -127,7 +141,7 @@ public class FrameRating extends FrameLayout implements Runnable {
             return;
         }
         if (getVisibility() == GONE) setVisibility(View.VISIBLE);
-        ((TextView)fpsPanel.getChildAt(1)).setText(String.format(Locale.ENGLISH, "%.1f", lastFPS));
+        ((TextView)fpsPanel.getChildAt(1)).setText(realFPS < 0 ? String.format(Locale.ENGLISH, "%.1f", lastFPS) : getContext().getString(R.string.deck_framegen_counter, String.format(Locale.ENGLISH, "%.1f", realFPS), String.format(Locale.ENGLISH, "%.1f", lastFPS)));
 
         if (mode == Mode.FULL && ++tick >= 2) {
             tick = 0;

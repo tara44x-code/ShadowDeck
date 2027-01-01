@@ -436,6 +436,61 @@ tap('Check for updates'); time.sleep(6); shot('38-update'); no_crash('updater')
 print('updater says:', [n[0] for n in nodes() if 'latest' in n[0] or 'ready' in n[0] or 'GitHub' in n[0]])
 sh('shell', 'am', 'force-stop', PKG)
 
+
+# Frame generation. The real Lossless.dll is never part of a test: this one is made here and only has the same outline.
+sys.path.insert(0, 'native/framegen/test'); import stubs
+good = stubs.library({n: b'DXBC' + bytes(60) for n in stubs.SHAPES})
+wrong = {'text.dll': b'This is a text with another name.\n' * 40, 'other.dll': stubs.library({1: b'picture' * 9}), 'older.dll': stubs.library({n: b'DXBC' + bytes(60) for n in stubs.SHAPES if n < 300}), 'cut.dll': good[:900]}
+for name, data in {'Lossless.dll': good, **wrong}.items():
+    open(name, 'wb').write(data); sh('push', name, '/sdcard/Download/' + name); sh('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + name)
+FG = f'/data/data/{PKG}/files/framegen'; DESK = f'/data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop'; PREFS = f'/data/data/{PKG}/shared_prefs/{PKG}_preferences.xml'
+def start(): sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1')
+def value(key): return sh('shell', f'grep -h "^{key}=" {DESK}', check=False).decode().strip()
+def change(path, old, new): sh('shell', f"sed -i 's#{old}#{new}#' {path}")
+def page(): tap('Settings'); wait('Performance mode'); scroll_to('Frame generation'); sh('shell', 'input', 'swipe', '800', '600', '800', '450', '500'); time.sleep(1)
+def held_file(): return sh('shell', f'ls {FG}; md5sum {FG}/Lossless.dll', check=False).decode().split()
+start(); page(); wait('This device is not supported', exact=False); shot('fg1-no-gpu'); tap('2x'); assert value('frameGen') == '', 'switched on without support'; tap('Close')
+menu('Settings'); scroll_to('Choose Lossless.dll'); wait('No file chosen'); shot('fg2-settings')
+for name, why in (('text.dll', 'This is not a valid DLL file.'), ('other.dll', 'This is a DLL file, but not Lossless.dll.'), ('older.dll', 'without the frame generation model'), ('cut.dll', 'This is')):
+    scroll_to('Choose Lossless.dll'); tap('Choose Lossless.dll'); choose_file(name); wait(why, 30, exact=False); shot('fg3-' + name); tap('OK'); time.sleep(1); wait('No file chosen')
+    left = held_file(); print(name, 'left behind:', left); assert not any('ossless' in x for x in left), 'a refused file was kept'
+tap('Choose Lossless.dll'); choose_file('Lossless.dll'); wait('Lossless.dll is ready', 30, exact=False); time.sleep(4); shot('fg4-ready'); no_crash('right file')
+import hashlib; md5 = hashlib.md5(good).hexdigest(); assert md5 in held_file(), 'the copy differs: ' + str(held_file())
+tap('Replace the file'); choose_file('other.dll'); wait('not Lossless.dll', 30, exact=False); tap('OK'); wait('Lossless.dll is ready', exact=False); assert md5 in held_file(), 'a refused file replaced the good one'
+tap('Replace the file'); choose_file('Lossless.dll'); wait('Lossless.dll is ready', 30, exact=False); assert md5 in held_file() and not any('.new' in x for x in held_file())
+# The emulator has no Adreno, so the app is told that it has. What the real chip does has to be seen on a real one.
+sh('shell', 'am', 'force-stop', PKG); kept = sh('shell', f'grep gpu_renderer {PREFS}').decode().strip(); print('renderer', kept)
+change(PREFS, '<string name="gpu_renderer">.*</string>', '<string name="gpu_renderer">Adreno (TM) 830</string>'); driver = value('graphicsDriver')
+sh('shell', f"sed -i '/^graphicsDriver=/d; s/^frameGen=.*//; s/^hudMode=/graphicsDriver=vortek,gladio\\nhudMode=/' {DESK}"); print('driver', driver, '->', value('graphicsDriver'))
+start(); page(); wait('Only works with the Turnip', exact=False); shot('fg5-no-driver'); tap('Close')
+sh('shell', 'am', 'force-stop', PKG); change(DESK, '^graphicsDriver=.*', 'graphicsDriver=turnip,gladio'); start(); page()
+if find('Only works with', exact=False): raise SystemExit('Turnip was not recognised')
+shot('fg6-possible'); assert value('frameGen') == '', 'it must be off by default'
+# Off: nothing of it may be near the game.
+tap('Close'); overlay('fg7-off'); print('off:', held_file()); assert not any(x in ('layer', 'run') for x in held_file()), 'prepared although it is off'
+start(); page(); tap('2x'); time.sleep(1); assert value('frameGen') == 'frameGen=2', 'not saved: ' + value('frameGen'); shot('fg8-on'); tap('Close')
+state = lambda: sh('shell', f'od -An -tu4 -w24 {FG}/run/state', check=False).decode().split()
+def report(number, real, made):
+    import struct; open('state', 'wb').write(struct.pack('<IIQQ', 0x31474653, number, real, made)); sh('push', 'state', '/data/local/tmp/state'); sh('shell', f'cat /data/local/tmp/state | dd of={FG}/run/state conv=notrunc 2>/dev/null')
+overlay('fg9-on'); files = held_file(); print('on:', files, sh('shell', f'ls -la {FG}/layer {FG}/run').decode(), state()); assert 'layer' in files and len(state()) == 6 and value('frameGenTrial') == 'frameGenTrial=1'
+tap('Quick menu'); wait('Frame generation 2x is waiting for the game'); shot('fg10-waiting'); tap('Quick menu'); time.sleep(1)
+# As if the layer had counted frames, then as if it had failed.
+for i in range(6): report(1, 100 + i * 40, 97 + i * 40); time.sleep(.3)
+sh('shell', f'echo -n "A made-up reason" > {FG}/run/reason'); report(2, 400, 300); time.sleep(10); shot('fg11-failed')
+log = sh('shell', 'cat "/sdcard/Download/ShadowDeck/Logs/Darksiders II Deathinitive Edition.framegen.txt"', check=False).decode(); print(log); assert 'A made-up reason' in log, 'the reason is not in the log'
+tap('Quick menu'); wait('the game runs without it: A made-up reason', exact=False); shot('fg12-failed-menu'); no_crash('layer failed'); start(); page(); wait('Last time: A made-up reason', exact=False); shot('fg13-last-time'); assert value('frameGen') == 'frameGen=2'; tap('Close')
+# The tablet or the app goes down right after the start: off for this game at the next one, with the reason.
+overlay('fg14'); report(3, 0, 0); pid = sh('shell', 'pidof', PKG).decode().strip(); sh('shell', f'kill -9 {pid}'); time.sleep(3); print('after the crash:', value('frameGenTrial')); assert value('frameGenTrial') == 'frameGenTrial=1'
+overlay('fg15-after-crash'); assert value('frameGen') == '' and 'within the first minute' in value('frameGenNote'), value('frameGenNote'); no_crash('after a crash')
+start(); page(); wait('within the first minute', exact=False); shot('fg16-switched-off'); tap('2x'); time.sleep(1); assert value('frameGen') == 'frameGen=2' and value('frameGenNote') == ''; tap('Close')
+# Deleting the file switches it off everywhere.
+menu('Settings'); scroll_to('Delete the file'); tap('Delete the file'); wait('OK'); shot('fg17-delete'); tap('OK'); wait('No file chosen'); print('deleted:', held_file()); assert not any('ossless' in x for x in held_file()), 'not deleted'
+menu('Library'); wait('Games: 1'); page(); wait('Choose Lossless.dll in the app settings first', exact=False); shot('fg18-no-file'); tap('Close')
+sh('shell', f'rm -rf {FG}/run {FG}/layer'); overlay('fg19-no-file'); assert not any(x in ('layer', 'run') for x in held_file()), 'started without the file'; no_crash('no file')
+sh('shell', 'am', 'force-stop', PKG); sh('shell', f"sed -i '/^frameGen/d; /^graphicsDriver=/d' {DESK}")
+if driver: sh('shell', f"sed -i 's/^hudMode=/{driver}\\nhudMode=/' {DESK}")
+change(PREFS, '<string name="gpu_renderer">.*</string>', kept)
+
 sh('shell', 'setprop', 'persist.sys.locale', 'ar-IQ'); sh('shell', 'stop'); time.sleep(2); sh('shell', 'start')
 for _ in range(60):
     if sh('shell', 'getprop', 'sys.boot_completed', check=False).strip() == b'1' and b'mCurrentFocus' in sh('shell', 'dumpsys', 'window', check=False): break
@@ -443,7 +498,7 @@ for _ in range(60):
 time.sleep(25)
 sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
 wait('إضافة لعبة', 90); time.sleep(2); shot('21-arabic-library'); no_crash('arabic')
-tap('الإعدادات'); wait('وضع الأداء'); shot('22-arabic-settings')
+tap('الإعدادات'); wait('وضع الأداء'); shot('22-arabic-settings'); scroll_to('توليد الفريمات'); sh('shell', 'input', 'swipe', '800', '600', '800', '450', '500'); time.sleep(1); shot('fg20-arabic')
 scroll_to('الجايروسكوب'); shot('23-arabic-settings-2'); scroll_to('الترينر'); shot('23b-arabic-trainer')
 tap('إغلاق'); time.sleep(1)
 for _ in range(4):
@@ -457,7 +512,7 @@ menu('المكتبة'); wait('إضافة لعبة'); sh('shell', 'wm', 'size', '
 tap('الألعاب: ', exact=False); wait('حسب الاسم'); shot('81-sort'); tap('آخر لعبة لعبتها أولًا'); no_crash('sort')
 sh('shell', 'wm', 'size', 'reset'); sh('shell', 'wm', 'density', '240'); time.sleep(8)
 menu('المظهر'); time.sleep(4); shot('71-arabic-appearance'); menu('نسخ حفظ الألعاب'); time.sleep(2); shot('72-arabic-saves'); no_crash('arabic pages')
-menu('حزم الألعاب'); time.sleep(2); shot('25-arabic-runtimes'); no_crash('arabic runtimes')
+menu('الإعدادات'); scroll_to('اختيار Lossless.dll'); shot('fg21-arabic'); menu('حزم الألعاب'); time.sleep(2); shot('25-arabic-runtimes'); no_crash('arabic runtimes')
 sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
 
 sh('shell', 'am', 'force-stop', PKG); time.sleep(1); overlay('26a'); tap('القائمة السريعة'); wait('الترينر'); shot('26b-arabic-quick'); no_crash('arabic quick')

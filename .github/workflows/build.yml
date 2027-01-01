@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main]
+    branches: [main, feature/frame-generation]
     tags: ['v*']
   workflow_dispatch:
 
@@ -9,10 +9,25 @@ permissions:
   contents: read
 
 jobs:
+  # Built and tested on ARM64. The app takes exactly the library that passed.
+  framegen:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: corretto, java-version: '17' }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64 g++ cmake xvfb libvulkan-dev spirv-headers libxcb1-dev mesa-vulkan-drivers vulkan-validationlayers >/dev/null
+      - run: bash ci/framegen-check.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: Frame-generation-layer, path: /tmp/fg/assets, retention-days: 7 }
+
   build:
+    needs: framegen
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: Frame-generation-layer, path: app/src/main/assets/framegen }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17', cache: gradle }
       - name: Install NDK and CMake
@@ -28,7 +43,8 @@ jobs:
       - name: APK
         run: |
           ./gradlew --no-daemon assembleRelease
-          unzip -l app/build/outputs/apk/release/app-release.apk assets/sdsync.exe
+          unzip -l app/build/outputs/apk/release/app-release.apk assets/sdsync.exe assets/framegen/libshadowdeck_framegen.so assets/framegen/manifest.json assets/framegen/LICENSES.txt
+          if unzip -l app/build/outputs/apk/release/app-release.apk | grep -i 'lossless.*\.dll'; then echo "Lossless.dll must not be in the app"; exit 1; fi
           mkdir out && cp app/build/outputs/apk/release/app-release.apk out/ShadowDeck.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs out/ShadowDeck.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging out/ShadowDeck.apk | head -5

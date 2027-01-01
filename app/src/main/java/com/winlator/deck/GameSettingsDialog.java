@@ -80,6 +80,28 @@ public class GameSettingsDialog extends DeckDialog {
             syncChips();
         });
         section(R.string.deck_fps_limit, R.string.deck_fps_limit_hint, fpsChips);
+        frameGeneration();
+    }
+
+    private void frameGeneration() {
+        int obstacle = FrameGen.obstacle(context, shortcut);
+        String[] names = {context.getString(R.string.deck_off), "2x"};
+        android.widget.LinearLayout content = DeckUi.column(context);
+        ViewGroup chips = (ViewGroup)DeckUi.chips(context, names, FrameGen.isOn(shortcut) && obstacle == 0 ? 1 : 0, (index) -> {
+            shortcut.putExtra(FrameGen.NOTE, null);
+            shortcut.putExtra(FrameGen.TRIAL, null);
+            put(FrameGen.KEY, index == 1 ? "2" : null);
+        });
+        content.addView(chips, DeckUi.fill(context, 0));
+        if (obstacle != 0) {
+            for (int i = 0; i < chips.getChildCount(); i++) chips.getChildAt(i).setEnabled(false);
+            chips.setAlpha(0.45f);
+            content.addView(DeckUi.text(context, context.getString(obstacle), 13, DeckUi.DANGER, false), DeckUi.fill(context, 6));
+        }
+        else if (!shortcut.getExtra(FrameGen.NOTE).isEmpty()) {
+            content.addView(DeckUi.text(context, context.getString(R.string.deck_framegen_last_time, shortcut.getExtra(FrameGen.NOTE)), 13, DeckUi.DANGER, false), DeckUi.fill(context, 6));
+        }
+        section(R.string.deck_framegen, R.string.deck_framegen_hint, content);
     }
 
     private int sizeIndex() {

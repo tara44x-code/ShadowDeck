@@ -81,6 +81,10 @@ public class GameSession extends Thread implements Callback<String> {
         if (text.startsWith("wine: Unhandled")) fault = System.currentTimeMillis();
     }
 
+    public boolean hasFault() {
+        return fault != 0;
+    }
+
     private void noteCrash() {
         long now = System.currentTimeMillis();
         if (crashNoted || fault == 0 || gameSeen == 0 || fault - gameSeen < SHORTEST_GAME || now - fault > 60000) return;

@@ -148,6 +148,127 @@ public class DeckTest {
     }
 
     @Test
+    public void generatedFramesGetTheirHalf() {
+        // 40 real frames a second: each time a generated one and, a moment later, the real one.
+        FramePacer pacer = new FramePacer();
+        long ms = 1000000, frame = 25 * ms, before = 0;
+        for (int i = 1; i <= 200; i++) {
+            long now = 1000 * ms + i * frame, generated = pacer.next(now), real = pacer.next(now + 100000);
+            assertTrue(generated >= now && real > generated);
+            if (i > 20) {
+                assertTrue("generated too late: " + (generated - now), generated - now < ms);
+                assertEquals(12.0, (real - generated) / (double)ms, 0.6);
+                assertEquals(13.0, (generated - before) / (double)ms, 0.9);
+            }
+            before = real;
+        }
+        // Nothing queues up when the game suddenly runs twice as fast, and nothing waits long when it halts.
+        long start = 1000 * ms + 200 * frame, last = 0;
+        for (int i = 1; i <= 200; i++) {
+            long now = start + i * frame / 2;
+            pacer.next(now);
+            last = pacer.next(now + 100000) - now;
+            assertTrue("waits " + last, last <= 50 * ms + 100000);
+        }
+        assertEquals(6.0, last / (double)ms, 0.6);
+        long later = start + 900 * frame;
+        assertEquals(later, pacer.next(later));
+        for (int i = 1; i < 50; i++) assertTrue(pacer.next(later + i * 200 * ms) - (later + i * 200 * ms) <= 50 * ms);
+    }
+
+    @Test
+    public void frameGenerationNeedsAllThree() {
+        assertEquals(com.winlator.R.string.deck_framegen_no_gpu, FrameGen.obstacle(0, "turnip", true));
+        assertEquals(com.winlator.R.string.deck_framegen_no_gpu, FrameGen.obstacle(660, "turnip", true));
+        assertEquals(com.winlator.R.string.deck_framegen_no_driver, FrameGen.obstacle(830, "vortek", true));
+        assertEquals(com.winlator.R.string.deck_framegen_no_file, FrameGen.obstacle(830, "turnip", false));
+        assertEquals(0, FrameGen.obstacle(740, "turnip", true));
+    }
+
+    /** A library with raw resources of these numbers, as native/framegen/test/stubs.py makes them. */
+    private static byte[] library(int flags, String content, int... numbers) {
+        int count = numbers.length, names = 24, languages = names + 16 + 8 * count, entries = languages + 24 * count, blobs = entries + 16 * count;
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(512 + blobs + 64 * count).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put((byte)'M').put((byte)'Z').putInt(60, 64).putInt(64, 0x4550).putShort(70, (short)1).putShort(84, (short)240).putShort(86, (short)flags).putShort(88, (short)0x20b);
+        b.putInt(88 + 108, 16).putInt(88 + 112 + 16, 0x1000);
+        int section = 88 + 240, base = 512;
+        b.putInt(section + 8, blobs + 64 * count).putInt(section + 12, 0x1000).putInt(section + 16, blobs + 64 * count).putInt(section + 20, 512);
+        b.putShort(base + 14, (short)1).putInt(base + 16, 10).putInt(base + 20, 0x80000000 | names);
+        b.putShort(base + names + 14, (short)count);
+        for (int i = 0; i < count; i++) {
+            b.putInt(base + names + 16 + 8 * i, numbers[i]).putInt(base + names + 20 + 8 * i, 0x80000000 | (languages + 24 * i));
+            b.putShort(base + languages + 24 * i + 14, (short)1).putInt(base + languages + 24 * i + 20, entries + 16 * i);
+            b.putInt(base + entries + 16 * i, 0x1000 + blobs + 64 * i).putInt(base + entries + 16 * i + 4, 64);
+            for (int j = 0; j < 4; j++) b.put(base + blobs + 64 * i + j, (byte)content.charAt(j));
+        }
+        return b.array();
+    }
+
+    private static LosslessFile.Check look(byte[] data) throws Exception {
+        File file = File.createTempFile("lossless", ".dll");
+        try {
+            java.nio.file.Files.write(file.toPath(), data);
+            return LosslessFile.check(file);
+        }
+        finally {
+            file.delete();
+        }
+    }
+
+    @Test
+    public void losslessFileIsLookedAt() throws Exception {
+        int[] all = new int[25], older = new int[24];
+        all[0] = 255;
+        all[1] = 256;
+        for (int i = 2; i < 25; i++) all[i] = 278 + i;
+        System.arraycopy(all, 0, older, 0, 24);
+        byte[] good = library(0x2022, "DXBC", all);
+        assertEquals(LosslessFile.Check.OK, look(good));
+        assertEquals(LosslessFile.Check.OTHER_VERSION, look(library(0x2022, "DXBC", older)));
+        assertEquals(LosslessFile.Check.NOT_LOSSLESS, look(library(0x2022, "PNG!", all)));
+        assertEquals(LosslessFile.Check.NOT_LOSSLESS, look(library(0x2022, "DXBC", 1, 2, 3)));
+        // A program instead of a library.
+        assertEquals(LosslessFile.Check.NOT_A_LIBRARY, look(library(0x22, "DXBC", all)));
+        assertEquals(LosslessFile.Check.NOT_A_LIBRARY, look("just some text that is long enough to have a header in it, or so it seems".getBytes()));
+        assertEquals(LosslessFile.Check.NOT_A_LIBRARY, look(new byte[]{'M', 'Z'}));
+        // Cut off anywhere, or with any byte changed: never accepted by mistake and never an exception.
+        for (int length = 0; length < good.length; length += 97) assertTrue(look(Arrays.copyOf(good, length)) != LosslessFile.Check.OK);
+        java.util.Random random = new java.util.Random(7);
+        for (int i = 0; i < 400; i++) {
+            byte[] odd = good.clone();
+            for (int j = 0; j < 4; j++) odd[random.nextInt(1600)] = (byte)random.nextInt();
+            look(odd);
+        }
+        assertEquals(LosslessFile.Check.UNREADABLE, LosslessFile.check(new File("/nowhere/Lossless.dll")));
+    }
+
+    @Test
+    public void layerReportIsUnderstood() throws Exception {
+        File folder = java.nio.file.Files.createTempDirectory("framegen").toFile();
+        java.nio.file.Files.write(new File(folder, "reason").toPath(), "old".getBytes());
+        FrameGenState state = new FrameGenState(folder);
+        long second = 1000000000L;
+        assertEquals("", state.reason());
+        assertEquals(FrameGenState.WAITING, state.state());
+        assertFalse(state.isActive(5 * second) || state.hasBegun() || FrameGenState.hadBegun(folder));
+        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(new File(folder, "state"), "rw")) {
+            java.nio.ByteBuffer layer = file.getChannel().map(java.nio.channels.FileChannel.MapMode.READ_WRITE, 0, 24).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            layer.putInt(0, 0x31474653).putInt(4, 3);
+            assertTrue(state.hasBegun() && FrameGenState.hadBegun(folder));
+            layer.putInt(4, 1).putLong(8, 12).putLong(16, 9);
+            assertTrue(state.isActive(6 * second) && state.isActive(6 * second + second / 2));
+            assertEquals(12, state.realFrames());
+            // No new generated frames: normal counting again.
+            assertFalse(state.isActive(8 * second));
+            layer.putInt(4, 2);
+            assertEquals(FrameGenState.FAILED, state.state());
+            assertFalse(FrameGenState.hadBegun(folder));
+        }
+        new File(folder, "state").delete();
+        folder.delete();
+    }
+
+    @Test
     public void limiterPacing() {
         long frame = 25;
         long last = 0;

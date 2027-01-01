@@ -14,7 +14,9 @@ static EGLDisplay display;
 static EGLContext game, screen;
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
-static void use(EGLContext context) { CHECK(eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context), "no context"); }
+static EGLSurface surfaces[2];
+/* The emulator needs a surface for every context, a real device does not. */
+static void use(EGLContext context) { EGLSurface s = surfaces[context == game]; CHECK(eglMakeCurrent(display, s, s, context), "no context: %x", eglGetError()); }
 
 /* As in gpu_image.c. */
 static GLuint picture(int format, AHardwareBuffer** buffer) {
@@ -47,9 +49,9 @@ static int near(int a, int b) { for (int i = 0; i < 24; i += 8) if (abs((a >> i 
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     display = eglGetDisplay(EGL_DEFAULT_DISPLAY); eglInitialize(display, NULL, NULL);
-    EGLConfig config; EGLint count; const EGLint want[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_NONE}, version[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    EGLConfig config; EGLint count; const EGLint want[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT_KHR, EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE}, one[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE}, version[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
     eglChooseConfig(display, want, &config, 1, &count);
-    screen = eglCreateContext(display, config, EGL_NO_CONTEXT, version); game = eglCreateContext(display, config, screen, version); use(game);
+    screen = eglCreateContext(display, config, EGL_NO_CONTEXT, version); game = eglCreateContext(display, config, screen, version); for (int i = 0; i < 2; i++) surfaces[i] = eglCreatePbufferSurface(display, config, one); use(game);
     printf("OpenGL: %s, sync files %d\n", glGetString(GL_RENDERER), strstr(eglQueryString(display, EGL_EXTENSIONS), "EGL_ANDROID_native_fence_sync") != NULL);
 
     char text[1024] = "";

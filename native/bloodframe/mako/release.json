@@ -1,0 +1,14 @@
+{
+  "version": "1.34",
+  "repository": "eugeniosegala/MAKO-FG",
+  "revision": "4b14464d3608d07ec04bb8ce10106efdc5fda0cb",
+  "attribution": "MAKO FG by Eugenio Segala",
+  "license": "CC BY-NC 4.0; non-commercial use only",
+  "files": {
+    "LICENSE": "8518a8899e8e6ead3349f2bf09924aa446d85513d9b1eeacccc58ac34bd5ac1d",
+    "model/mixture.spv": "df16a8b4391df3c0bb9e30cb688b5573ee6cec832fedc655ec2039a110cfab94",
+    "model/ops.spv": "431ec6d0224111435a62e9e1235d844cc9180083e9e5c79461b47d46a2b950ea",
+    "model/transport.spv": "e3538ff85fec5c4d2adb45964419e7960cb90456b2315fff26456d0506c94f9c",
+    "model/weights.bin": "0169b959f5d09789fb920bd5c0fbade8df560afdf1f9b580d01770bdb0b4f85f"
+  }
+}

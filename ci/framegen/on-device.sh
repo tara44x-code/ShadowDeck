@@ -1,0 +1,5 @@
+#!/bin/bash
+# The engine and the app's bridge to it on the running emulator.
+D=/data/local/tmp/fg; adb shell "rm -rf $D; mkdir -p $D"; for f in $1/*; do adb push $f $D/ >/dev/null; done
+adb logcat -c; adb shell "cd $D && chmod 755 host_test && LD_LIBRARY_PATH=. timeout 300 ./host_test ./libbloodframe.so ./stand-in.dll ./text.dll ./cut.dll ./other.dll ./none.dll; echo exit \$?" | tee /tmp/host_test.txt
+grep -q 'host test passed' /tmp/host_test.txt || { adb logcat -d | grep -i 'ShadowDeck\|bb_lsfg\|lsfg\|vulkan\|DEBUG\|libc' | tail -60; exit 1; }

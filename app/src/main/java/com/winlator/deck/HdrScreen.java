@@ -182,7 +182,7 @@ public class HdrScreen implements GLSurfaceView.EGLContextFactory, GLSurfaceView
     @Override
     public EGLSurface createWindowSurface(EGL10 egl, EGLDisplay display, EGLConfig config, Object window) {
         if (wanted) {
-            EGLSurface surface = createWide(egl, display, window);
+            EGLSurface surface = createWide(egl, display, config, window);
             if (surface != null) {
                 working = true;
                 effect.setHeadroom(headroom);
@@ -204,12 +204,15 @@ public class HdrScreen implements GLSurfaceView.EGLContextFactory, GLSurfaceView
         }
     }
 
-    private EGLSurface createWide(EGL10 egl, EGLDisplay display, Object window) {
+    private EGLSurface createWide(EGL10 egl, EGLDisplay display, EGLConfig ordinary, Object window) {
         EGLConfig[] configs = new EGLConfig[1];
         int[] count = new int[1];
         int[] attributes = {EGL10.EGL_RENDERABLE_TYPE, ES3, EGL10.EGL_SURFACE_TYPE, EGL10.EGL_WINDOW_BIT, EGL10.EGL_RED_SIZE, 16, EGL10.EGL_GREEN_SIZE, 16,
             EGL10.EGL_BLUE_SIZE, 16, EGL10.EGL_ALPHA_SIZE, 16, COMPONENT_TYPE, COMPONENT_FLOAT, EGL10.EGL_NONE};
-        if (!egl.eglChooseConfig(display, attributes, configs, 1, count) || count[0] == 0) return null;
+        if (!egl.eglChooseConfig(display, attributes, configs, 1, count) || count[0] == 0) {
+            if (!test) return null;
+            configs[0] = ordinary;
+        }
         String extensions = String.valueOf(egl.eglQueryString(display, EGL10.EGL_EXTENSIONS));
         boolean wide = (extensions+" ").contains("EGL_EXT_gl_colorspace_scrgb ");
         if (!wide && !test) return null;

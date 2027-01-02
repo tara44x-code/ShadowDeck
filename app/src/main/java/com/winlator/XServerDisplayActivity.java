@@ -83,6 +83,7 @@ import com.winlator.deck.LeaveDialog;
 import com.winlator.deck.Macro;
 import com.winlator.deck.MacroSection;
 import com.winlator.deck.OwnEffects;
+import com.winlator.deck.HdrScreen;
 import com.winlator.deck.QuickPanel;
 import com.winlator.deck.SessionLog;
 import com.winlator.deck.ShaderLibraries;
@@ -426,6 +427,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     @Override
     protected void onDestroy() {
         stopFrameGen();
+        if (xServerView != null && xServerView.getHdrScreen() != null) xServerView.getHdrScreen().stop();
         if (controllerWatcher != null) controllerWatcher.stop();
         if (gyroController != null) gyroController.stop();
         if (perfMeter != null) perfMeter.stop();
@@ -892,6 +894,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             }
 
             @Override
+            public HdrScreen hdrScreen() {
+                return xServerView.getHdrScreen();
+            }
+
+            @Override
+            public int hdrProblem() {
+                return HdrScreen.problem(getWindowManager().getDefaultDisplay());
+            }
+
+            @Override
             public void openWindows() {
                 (new ActiveWindowsDialog(XServerDisplayActivity.this)).show();
             }
@@ -943,6 +955,14 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         applyRefreshRate(launchLimit);
         String sharpen = shortcut.getExtra("sharpen", "0");
         if (sharpen.equals("1") || sharpen.equals("2")) renderer.effectComposer.addEffect(new SharpenEffect(screenInfo, sharpen.equals("1") ? 0.35f : 0.9f));
+
+        if (sessionLog != null) sessionLog.call("Screen: "+HdrScreen.describeScreen(getWindowManager().getDefaultDisplay()));
+        HdrScreen hdrScreen = xServerView.getHdrScreen();
+        if (hdrScreen != null) {
+            if (sessionLog != null) hdrScreen.setLog(sessionLog::call);
+            hdrScreen.setOnChanged(quickPanel::showHdr);
+            if (shortcut.getExtra(HdrScreen.EXTRA).equals("1")) hdrScreen.setOn(true);
+        }
     }
 
     /** 40 frames on a 60 Hz panel stutter; a multiple of the limit shows every frame equally long. */
@@ -1161,12 +1181,24 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     }
 
     @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        boolean handled = super.dispatchTouchEvent(event);
+        // Afterwards, so that this touch cannot press a button nobody has seen yet.
+        if (quickPanel != null && event.getActionMasked() == MotionEvent.ACTION_DOWN && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) quickPanel.onScreenTouched();
+        return handled;
+    }
+
+    @Override
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (quickPanel != null && ExternalController.isPushed(event)) quickPanel.onGamepadUsed();
         return !winHandler.onGenericMotionEvent(event) && !touchpadView.onExternalMouseEvent(event) && super.dispatchGenericMotionEvent(event);
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (quickPanel != null && event.getAction() == KeyEvent.ACTION_DOWN && (KeyEvent.isGamepadButton(event.getKeyCode()) || ExternalController.isGameController(event.getDevice()))) {
+            quickPanel.onGamepadUsed();
+        }
         return (!inputControlsView.onKeyEvent(event) && !winHandler.onKeyEvent(event) && xServer.keyboard.onKeyEvent(event)) ||
                (!ExternalController.isGameController(event.getDevice()) && super.dispatchKeyEvent(event));
     }

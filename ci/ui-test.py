@@ -312,10 +312,10 @@ sh('shell', 'input', 'keyevent', 'BACK'); wait('Games: 1')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity')
 wait('Games: 1'); time.sleep(2); shot('20-after-restart')
 
-def overlay(tag):
+def overlay(tag, more=''):
     path = sh('shell', f'ls /data/data/{PKG}/files/rootfs/home/xuser-1/.wine/drive_c/users/xuser/Desktop/*.desktop').decode().strip()
     q = path.replace(' ', '\\ ')
-    sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --es shortcut_path {q} --ez ui_test true')
+    sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity --ei container_id 1 --es shortcut_path {q} --ez ui_test true{more}')
     time.sleep(8); no_crash('overlay'); shot(f'{tag}-overlay')
 
 overlay('30')
@@ -462,6 +462,38 @@ tap('Replace the file'); choose_file('Lossless.dll'); wait('Lossless.dll is read
 sh('shell', 'am', 'force-stop', PKG); kept = sh('shell', f'grep gpu_renderer {PREFS}').decode().strip(); print('renderer', kept)
 change(PREFS, '<string name="gpu_renderer">.*</string>', '<string name="gpu_renderer">Adreno (TM) 830</string>'); driver = value('graphicsDriver')
 sh('shell', f"sed -i '/^graphicsDriver=/d; s/^frameGen=.*//; s/^hudMode=/graphicsDriver=vortek,gladio\\nhudMode=/' {DESK}"); print('driver', driver, '->', value('graphicsDriver'))
+# The round button leaves when a gamepad is used, and a finger brings it back.
+sh('shell', 'am', 'force-stop', PKG); overlay('hdr0-none'); time.sleep(5); assert find('Quick menu'), 'the button is missing at the start'
+pad = lambda: (sh('shell', 'input', 'gamepad', 'keyevent', '96'), time.sleep(1))
+pad(); shot('pad1-hidden'); assert not find('Quick menu'), 'the gamepad did not hide the button'
+sh('shell', 'input', 'tap', '800', '300'); time.sleep(1); shot('pad2-back'); assert find('Quick menu'), 'the finger did not bring it back'
+sh('shell', 'input', 'tap', '800', '300'); pad(); assert find('Quick menu'), 'it must stay for a moment after a touch'; time.sleep(4); pad(); assert not find('Quick menu'), 'not hidden again'
+sh('shell', 'input', 'tap', '800', '300'); time.sleep(1); tap('Quick menu'); wait('Trainer'); pad(); time.sleep(4); pad(); assert find('Trainer'), 'the open panel went away'
+# No HDR here: the reason instead of a switch.
+panel_to('HDR'); wait('HDR needs Android 15 or newer.'); shot('hdr1-none')
+# The change of the surface, as if there were such a screen. The pictures have to survive it.
+from PIL import Image, ImageChops
+def screen(name): shot(name); return Image.open(f'shots/{name}.png').convert('RGB')
+def hdr_log(): return sh('shell', 'logcat -d -s ShadowDeck', check=False).decode().count('HDR: on')
+sh('shell', 'am', 'force-stop', PKG); sh('logcat', '-c'); overlay('hdr2', ' --ez hdr_test true'); before = screen('hdr3-before'); assert hdr_log() == 0, 'on without being asked'
+def switch(label):
+    tap('Quick menu'); wait('Trainer'); panel_to('HDR'); sh('shell', 'input', 'swipe', '300', '600', '300', '450', '700'); time.sleep(1)
+    b = [n for n in nodes() if n[0] == label][-1][2] if label == 'On' else None
+    if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
+    else:
+        y = [n[2] for n in nodes() if n[0] == 'On'][-1]; off = [n[2] for n in nodes() if n[0] == 'Off' and abs(n[2][1] - y[1]) < 10][0]
+        sh('shell', 'input', 'tap', str((off[0] + off[2]) // 2), str((off[1] + off[3]) // 2))
+    time.sleep(3); shot('hdr-panel-' + label.lower()); print(sh('shell', 'logcat -d -s ShadowDeck', check=False).decode()[-800:])
+    no_crash('hdr ' + label); tap('Quick menu'); time.sleep(2)
+def same(a, b, what):
+    d = ImageChops.difference(a.crop((0, 30, 1600, 1000)), b.crop((0, 30, 1600, 1000))).convert('L').point(lambda p: 255 if p > 40 else 0); n = d.histogram()[255]; print(what, 'differs in', n, 'pixels'); return n
+switch('On'); assert value('hdr') == 'hdr=1' and hdr_log() == 1, (value('hdr'), hdr_log()); on = screen('hdr4-on')
+switch('Off'); assert value('hdr') == ''; off = screen('hdr5-off'); same(before, on, 'on'); same(before, off, 'off')
+switch('On'); assert hdr_log() == 2
+# Leaving and coming back gives a new surface again, and the choice holds for the next start.
+sh('shell', 'input', 'keyevent', 'HOME'); time.sleep(3); sh('shell', f'am start -n {PKG}/com.winlator.XServerDisplayActivity', check=False); time.sleep(5); no_crash('hdr after home'); shot('hdr6-after-home')
+sh('shell', 'am', 'force-stop', PKG); sh('logcat', '-c'); overlay('hdr7-next-start', ' --ez hdr_test true'); assert hdr_log() == 1, 'not on at the next start'
+sh('shell', 'am', 'force-stop', PKG); sh('shell', f"sed -i '/^hdr=/d' {DESK}")
 start(); page(); wait('Only works with the Turnip', exact=False); shot('fg5-no-driver'); tap('Close')
 sh('shell', 'am', 'force-stop', PKG); change(DESK, '^graphicsDriver=.*', 'graphicsDriver=turnip,gladio'); start(); page()
 if find('Only works with', exact=False): raise SystemExit('Turnip was not recognised')

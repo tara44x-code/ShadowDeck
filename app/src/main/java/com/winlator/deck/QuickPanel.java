@@ -26,6 +26,9 @@ public class QuickPanel {
         void setFrameLimit(int fps);
         void setSharpness(int level);
         void setHud(int mode);
+        /** Null without a screen for it. */
+        HdrScreen hdrScreen();
+        int hdrProblem();
         void openWindows();
         void startTrainer();
         void showProgram(String name);
@@ -53,6 +56,11 @@ public class QuickPanel {
     private TextView measureView;
     private String measureText;
     private FrameGenWatch frameGen;
+    private TextView hdrView;
+    /** After a touch the buttons stay this long, whatever the gamepad does: there has to be time to press them. */
+    private static final long SHOWN_AFTER_TOUCH = 4000;
+    private boolean allowed = true, padInUse;
+    private long touched;
     private boolean trainerStarted;
     private static final int LONGEST_RECORDING = 30;
     private Macro.Recorder recorder;
@@ -101,7 +109,28 @@ public class QuickPanel {
     }
 
     private void updateGyroButton(GyroSettings settings) {
-        gyroButton.setVisibility(settings.mode == GyroSettings.TOGGLE ? View.VISIBLE : View.GONE);
+        gyroButton.setVisibility(settings.mode == GyroSettings.TOGGLE && !padInUse ? View.VISIBLE : View.GONE);
+    }
+
+    /** Somebody plays with a gamepad: the round buttons only cover the picture. */
+    public void onGamepadUsed() {
+        if (padInUse || !allowed || isOpen() || recorder != null || arranging || meter.isMeasuring()) return;
+        if (android.os.SystemClock.uptimeMillis() - touched < SHOWN_AFTER_TOUCH) return;
+        padInUse = true;
+        showButtons();
+    }
+
+    /** A finger on the screen brings them back. */
+    public void onScreenTouched() {
+        touched = android.os.SystemClock.uptimeMillis();
+        if (!padInUse) return;
+        padInUse = false;
+        showButtons();
+    }
+
+    private void showButtons() {
+        handle.setVisibility(allowed && !padInUse ? View.VISIBLE : View.GONE);
+        if (allowed) updateGyroButton(new GyroSettings(shortcut));
     }
 
     private void showGyroState(boolean on) {
@@ -115,12 +144,12 @@ public class QuickPanel {
             cancelMacroWork();
             close();
         }
-        handle.setVisibility(visible ? View.VISIBLE : View.GONE);
+        allowed = visible;
+        showButtons();
         if (!visible) {
             gyroButton.setVisibility(View.GONE);
             trainerPad.setVisibility(View.GONE);
         }
-        else updateGyroButton(new GyroSettings(shortcut));
     }
 
     public boolean isOpen() {
@@ -145,6 +174,7 @@ public class QuickPanel {
         root.removeView(panel);
         panel = null;
         measureView = null;
+        hdrView = null;
         host.onPanelClosed();
     }
 
@@ -302,11 +332,33 @@ public class QuickPanel {
             host.setSharpness(index);
         }));
 
+        addHdr(column);
+
         int hud = parse(shortcut.getExtra("hudMode", String.valueOf(shortcut.container.getHUDMode())));
         section(column, R.string.deck_hud, 0, DeckUi.chips(context, GyroSection.strings(context, R.string.deck_off, R.string.deck_hud_fps, R.string.deck_hud_full), hud, (index) -> {
             put("hudMode", String.valueOf(index));
             host.setHud(index);
         }));
+    }
+
+    private void addHdr(LinearLayout column) {
+        HdrScreen screen = host.hdrScreen();
+        if (screen == null) {
+            section(column, R.string.deck_hdr, 0, DeckUi.text(context, context.getString(host.hdrProblem()), 13, DeckUi.TEXT_DIM, false));
+            return;
+        }
+        section(column, R.string.deck_hdr, 0, DeckUi.chips(context, GyroSection.strings(context, R.string.deck_off, R.string.deck_on), screen.isWanted() ? 1 : 0, (index) -> {
+            put(HdrScreen.EXTRA, index == 0 ? null : "1");
+            screen.setOn(index == 1);
+            showHdr();
+        }));
+        hdrView = DeckUi.text(context, screen.describe(context), 13, DeckUi.TEXT_DIM, false);
+        column.addView(hdrView, DeckUi.fill(context, 6));
+    }
+
+    /** The screen takes a moment to get brighter. */
+    public void showHdr() {
+        if (hdrView != null) hdrView.setText(host.hdrScreen().describe(context));
     }
 
     public void setFrameGen(FrameGenWatch frameGen) {

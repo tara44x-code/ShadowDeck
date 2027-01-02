@@ -109,6 +109,8 @@ public class GLRenderer implements GLSurfaceView.Renderer, WindowManager.OnWindo
 
     @Override
     public void onSurfaceChanged(GL10 gl, int width, int height) {
+        // Belongs to the surface, and a new one comes without a new context: after a pause, or when HDR is switched.
+        EGL14.eglSwapInterval(EGL14.eglGetCurrentDisplay(), 0);
         surfaceWidth = (short)width;
         surfaceHeight = (short)height;
         viewTransformation.update(width, height, xServer.screenInfo.width, xServer.screenInfo.height);

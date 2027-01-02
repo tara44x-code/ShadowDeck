@@ -163,6 +163,20 @@ Java_com_winlator_core_GPUHelper_createOffscreenEGLContext(JNIEnv *env, jclass o
     return (jlong)eglContext;
 }
 
+/* A context that belongs to no format of surface, so one surface can be changed for another with a wider range. */
+JNIEXPORT jboolean JNICALL
+Java_com_winlator_deck_HdrScreen_makeFreeContext(JNIEnv *env, jclass obj) {
+    EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    const char* extensions = eglDisplay ? eglQueryString(eglDisplay, EGL_EXTENSIONS) : NULL;
+    if (!extensions || !strstr(extensions, "EGL_KHR_no_config_context") || !strstr(extensions, "EGL_KHR_surfaceless_context")) return JNI_FALSE;
+    static const EGLint attribList[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    EGLContext eglContext = eglCreateContext(eglDisplay, (EGLConfig)0, EGL_NO_CONTEXT, attribList);
+    if (eglContext == EGL_NO_CONTEXT) return JNI_FALSE;
+    if (eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, eglContext)) return JNI_TRUE;
+    eglDestroyContext(eglDisplay, eglContext);
+    return JNI_FALSE;
+}
+
 JNIEXPORT void JNICALL
 Java_com_winlator_core_GPUHelper_destroyOffscreenEGLContext(JNIEnv *env, jclass obj,
                                                             jlong contextPtr) {

@@ -3,6 +3,7 @@ package com.winlator.renderer;
 import android.opengl.GLES20;
 
 import com.winlator.renderer.effects.Effect;
+import com.winlator.renderer.effects.HdrEffect;
 import com.winlator.renderer.material.ScreenMaterial;
 
 import java.util.ArrayList;
@@ -18,7 +19,11 @@ public class EffectComposer {
     }
 
     public synchronized void addEffect(Effect effect) {
-        if (!effects.contains(effect)) effects.add(effect);
+        if (!effects.contains(effect)) {
+            // Values above white only survive in the last one.
+            boolean beforeHdr = !effects.isEmpty() && effects.get(effects.size()-1) instanceof HdrEffect;
+            effects.add(beforeHdr ? effects.size()-1 : effects.size(), effect);
+        }
         renderer.xServerView.requestRender();
     }
 

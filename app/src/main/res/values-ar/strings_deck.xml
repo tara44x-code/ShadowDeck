@@ -388,4 +388,13 @@
     <string name="deck_lossless_light">النموذج 3.1 الخفيف</string>
     <string name="deck_lossless_heavy">النموذج 4.0. يكلّف معالج الرسوم أكثر بوضوح من 3.1، ومع ملف من إصدار Lossless Scaling أقدم من 3.3 يُستخدم النموذج الأخف.</string>
     <string name="deck_lossless_old">النموذج 3.1 الخفيف بشيدرات مترجمة. على بعض معالجات Adreno 800 قد تظهر الصورة مزدوجة.</string>
+    <string name="deck_hdr">HDR</string>
+    <string name="deck_hdr_hint">تصبح الأضواء والنار والشمس أسطع من الأبيض العادي. يأخذ قليلًا من قوة المعالج الرسومي ويزيد حرارة الشاشة.</string>
+    <string name="deck_hdr_on">HDR يعمل: الأضوية تصل إلى %1$s ضعف سطوع الأبيض.</string>
+    <string name="deck_hdr_starting">جارٍ تشغيل HDR…</string>
+    <string name="deck_hdr_no_light">HDR يعمل، لكن النظام لا يعطي سطوعًا إضافيًا الآن. خفّض سطوع الشاشة قليلًا. وضع توفير الطاقة والحرارة قد يمنعانه أيضًا.</string>
+    <string name="deck_hdr_failed">رفض تعريف الرسوميات تشغيل HDR. بقيت الصورة كما كانت.</string>
+    <string name="deck_hdr_old_android">يحتاج HDR إلى أندرويد 15 أو أحدث.</string>
+    <string name="deck_hdr_no_screen">هذه الشاشة لا تدعم HDR، أو أنه مطفأ في إعدادات النظام.</string>
+    <string name="deck_hdr_no_headroom">الشاشة تدعم HDR، لكن النظام لا يسمح للتطبيقات باستخدام السطوع الإضافي.</string>
 </resources>

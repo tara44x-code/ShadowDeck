@@ -6,12 +6,14 @@ import android.opengl.GLSurfaceView;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
+import com.winlator.deck.HdrScreen;
 import com.winlator.renderer.GLRenderer;
 import com.winlator.xserver.XServer;
 
 @SuppressLint("ViewConstructor")
 public class XServerView extends GLSurfaceView {
     private final GLRenderer renderer;
+    private final HdrScreen hdrScreen;
 
     public XServerView(Context context, XServer xServer) {
         super(context);
@@ -20,8 +22,18 @@ public class XServerView extends GLSurfaceView {
         setEGLConfigChooser(8, 8, 8, 8, 0, 0);
         setPreserveEGLContextOnPause(true);
         renderer = new GLRenderer(this, xServer);
+        hdrScreen = HdrScreen.create(this);
+        if (hdrScreen != null) {
+            setEGLContextFactory(hdrScreen);
+            setEGLWindowSurfaceFactory(hdrScreen);
+        }
         setRenderer(renderer);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
+    }
+
+    /** Null without a screen for it. */
+    public HdrScreen getHdrScreen() {
+        return hdrScreen;
     }
 
     public GLRenderer getRenderer() {

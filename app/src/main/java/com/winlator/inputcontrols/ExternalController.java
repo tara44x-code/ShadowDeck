@@ -299,6 +299,16 @@ public class ExternalController implements GamepadSlot {
         return 0;
     }
 
+    /** Somebody moves a stick or a trigger. A worn stick reports a little all the time. */
+    public static boolean isPushed(MotionEvent event) {
+        if (!isJoystickDevice(event)) return false;
+        for (int axis : new int[]{MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y,
+            MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_GAS}) {
+            if (Math.abs(event.getAxisValue(axis)) > 0.35f) return true;
+        }
+        return false;
+    }
+
     public static boolean isJoystickDevice(MotionEvent event) {
         return (event.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK && event.getAction() == MotionEvent.ACTION_MOVE;
     }

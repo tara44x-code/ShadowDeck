@@ -388,4 +388,13 @@
     <string name="deck_lossless_light">Model 3.1, light</string>
     <string name="deck_lossless_heavy">Model 4.0. It costs the graphics chip clearly more than 3.1: with the file of a Lossless Scaling version before 3.3 the lighter model is used.</string>
     <string name="deck_lossless_old">Model 3.1, light, translated shaders. On some Adreno 800 chips pictures may appear doubled.</string>
+    <string name="deck_hdr">HDR</string>
+    <string name="deck_hdr_hint">Light, fire and sun get brighter than white. Uses a little graphics power and makes the screen warmer.</string>
+    <string name="deck_hdr_on">HDR is on: highlights up to %1$s times as bright as white.</string>
+    <string name="deck_hdr_starting">HDR is being switched on…</string>
+    <string name="deck_hdr_no_light">HDR is on, but the system gives no extra brightness right now. Lower the screen brightness a little. Battery saver and heat can prevent it too.</string>
+    <string name="deck_hdr_failed">The graphics driver refused HDR. The picture stays as it was.</string>
+    <string name="deck_hdr_old_android">HDR needs Android 15 or newer.</string>
+    <string name="deck_hdr_no_screen">This screen has no HDR, or it is switched off in the system settings.</string>
+    <string name="deck_hdr_no_headroom">The screen has HDR, but the system does not let apps use the extra brightness.</string>
 </resources>

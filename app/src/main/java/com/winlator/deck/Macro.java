@@ -12,8 +12,8 @@ import org.json.JSONObject;
 
 /** One button on the screen that presses others. Belongs to a game. */
 public class Macro {
-    /** Repeats while held; plays a row of buttons; stays pressed until tapped again. */
-    public static final int RAPID = 0, COMBO = 1, HOLD = 2;
+    /** Repeats while held; plays a row of buttons; stays pressed until tapped again; pressed as long as the finger is. */
+    public static final int RAPID = 0, COMBO = 1, HOLD = 2, WHILE = 3;
     public static final int[] RATES = {5, 8, 10, 15}, GAPS = {60, 100, 150, 250};
     public static final float[] SIZES = {0.8f, 1.05f, 1.4f};
     static final int MOST_KEYS = 24, MOST_STEPS = 600;
@@ -102,7 +102,7 @@ public class Macro {
     private static Macro read(JSONObject from) {
         Macro macro = new Macro();
         macro.name = from.optString("name");
-        macro.mode = within(from.optInt("mode"), HOLD);
+        macro.mode = within(from.optInt("mode"), WHILE);
         macro.rate = Math.max(1, within(from.optInt("rate", 10), 30));
         macro.gap = Math.max(40, within(from.optInt("gap", 100), 2000));
         macro.size = within(from.optInt("size", 1), SIZES.length - 1);

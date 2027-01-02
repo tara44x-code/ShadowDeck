@@ -36,6 +36,8 @@ public class FrameGenerator {
     private volatile String reason = "", engine = "";
     private volatile long realFrames, generatedFrames, lateFrames, lastGenerated;
     private long pointer;
+    /** The screen's context that ours shares its pictures with. */
+    private long shared;
     private int errors;
 
     // Only touched where the game's frames arrive.
@@ -81,7 +83,6 @@ public class FrameGenerator {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY);
             task.run();
         }, "FrameGenerator"));
-        screen.execute(() -> GPUHelper.createOffscreenEGLContext(true));
     }
 
     public int state() {
@@ -175,6 +176,7 @@ public class FrameGenerator {
         giveBack();
         screen.execute(() -> {
             if (state >= FAILED || askedWidth != width || askedHeight != height) return;
+            if (!share()) return;
             state = PREPARING;
             onBegin.run();
             String[] text = {""};
@@ -196,6 +198,26 @@ public class FrameGenerator {
             readyHeight = height;
             readyWidth = width;
         });
+    }
+
+    /**
+     * Not before the first frame: the game starts beside the screen, and a context made before the screen's own shares
+     * nothing. The numbers of its pictures then belong to others there, and the player sees the pointer instead of the game.
+     */
+    private boolean share() {
+        long context = GPUHelper.getGlobalEGLContext();
+        if (shared != 0 && shared == context) return true;
+        if (shared == 0 && context == 0) {
+            // The next frame asks again.
+            askedWidth = askedHeight = 0;
+            return false;
+        }
+        if (shared != 0 || GPUHelper.createOffscreenEGLContext(true) == 0) {
+            fail("The pictures cannot be shared with the screen");
+            return false;
+        }
+        shared = context;
+        return true;
     }
 
     /** The first frame after a gap only tells the engine where things are; there is nothing before it to go between. */

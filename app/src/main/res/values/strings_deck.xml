@@ -268,6 +268,8 @@
     <string name="deck_macro_arrange">Move macro buttons</string>
     <string name="deck_macro_name">Name on the button</string>
     <string name="deck_macro_kind">What it does</string>
+    <string name="deck_macro_while">While pressed</string>
+    <string name="deck_macro_while_hint">Works while your finger is on it and stops when you let go.</string>
     <string name="deck_macro_rapid">Rapid fire</string>
     <string name="deck_macro_combo">Combo</string>
     <string name="deck_macro_hold">Stay pressed</string>

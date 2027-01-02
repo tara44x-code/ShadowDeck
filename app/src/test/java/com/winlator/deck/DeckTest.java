@@ -625,6 +625,30 @@ public class DeckTest {
         runner.stop();
         clock.until(5000);
         assertEquals("4000X+ 4000Y+ 4000X- 4000Y- ", log.toString());
+
+        // Only as long as the finger is there, and the same again the next time.
+        log.setLength(0);
+        macro.mode = Macro.WHILE;
+        runner.press();
+        clock.until(6000);
+        assertTrue(runner.isRunning());
+        runner.release();
+        assertTrue(!runner.isRunning());
+        clock.until(7000);
+        runner.press();
+        runner.release();
+        assertEquals("5000X+ 5000Y+ 6000X- 6000Y- 7000X+ 7000Y+ 7000X- 7000Y- ", log.toString());
+        assertEquals(Macro.WHILE, Macro.read(Macro.write(java.util.Collections.singletonList(macro))).get(0).mode);
+
+        // A combo that repeats while held does not play on after the finger has gone.
+        log.setLength(0);
+        macro.mode = Macro.COMBO;
+        macro.loop = true;
+        runner.press();
+        clock.until(7020);
+        runner.release();
+        clock.until(9000);
+        assertEquals("7000X+ 7020X- ", log.toString());
     }
 
     @Test

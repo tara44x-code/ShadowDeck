@@ -164,6 +164,9 @@ public abstract class GPUHelper {
 
     public static native void setGlobalEGLContext();
 
+    /** The context that draws the screen, 0 before there is one. */
+    public static native long getGlobalEGLContext();
+
     public static native long createOffscreenEGLContext(boolean sharedContext);
 
     public static native void destroyOffscreenEGLContext(long contextPtr);

@@ -133,6 +133,11 @@ Java_com_winlator_core_GPUHelper_setGlobalEGLContext(JNIEnv *env, jclass obj) {
 }
 
 JNIEXPORT jlong JNICALL
+Java_com_winlator_core_GPUHelper_getGlobalEGLContext(JNIEnv *env, jclass obj) {
+    return (jlong)globalEGLContext;
+}
+
+JNIEXPORT jlong JNICALL
 Java_com_winlator_core_GPUHelper_createOffscreenEGLContext(JNIEnv *env, jclass obj,
                                                            jboolean sharedContext) {
     static const EGLint confAttribList[] = {

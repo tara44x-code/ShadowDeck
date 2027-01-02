@@ -62,6 +62,10 @@ public class MacroRunner {
         }
         if (running) return;
         running = true;
+        if (macro.mode == Macro.WHILE) {
+            for (Binding key : macro.keys) send(key, Macro.pressed(key));
+            return;
+        }
         position = 0;
         steps = macro.steps();
         next();
@@ -69,6 +73,8 @@ public class MacroRunner {
 
     public void release() {
         held = false;
+        // A combo that repeats while held ends with the finger too, not at its own end.
+        if (running && (macro.mode == Macro.WHILE || macro.mode == Macro.COMBO && macro.loop)) stop();
     }
 
     private void next() {

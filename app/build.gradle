@@ -10,7 +10,7 @@ android {
         applicationId 'com.shadowdk'
         minSdkVersion 26
         targetSdkVersion 28
-        versionCode((findProperty('deckVersionCode') ?: '204') as int)
+        versionCode((findProperty('deckVersionCode') ?: '205') as int)
         versionName findProperty('deckVersionName') ?: '1.11.0'
 
         ndk {

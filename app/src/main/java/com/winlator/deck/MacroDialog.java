@@ -48,8 +48,9 @@ class MacroDialog extends DeckDialog {
         chosenTitle = DeckUi.text(context, "", 15, DeckUi.NEON, true);
         if (byHand) body.addView(DeckUi.text(context, MacroSection.summary(context, macro), 15, DeckUi.GOOD, true), DeckUi.fill(context, 16));
         else {
-            section(R.string.deck_macro_kind, 0, DeckUi.chips(context, GyroSection.strings(context, R.string.deck_macro_rapid, R.string.deck_macro_combo, R.string.deck_macro_hold), macro.mode, (index) -> {
-                macro.mode = index;
+            section(R.string.deck_macro_kind, 0, DeckUi.chips(context, GyroSection.strings(context, R.string.deck_macro_while, R.string.deck_macro_rapid, R.string.deck_macro_combo, R.string.deck_macro_hold), (macro.mode + 1) % 4, (index) -> {
+                // The one that came last is offered first.
+                macro.mode = (index + 3) % 4;
                 showDetails();
             }));
             body.addView(hint, DeckUi.fill(context, 6));
@@ -91,7 +92,7 @@ class MacroDialog extends DeckDialog {
 
     private void showDetails() {
         details.removeAllViews();
-        hint.setText(macro.mode == Macro.RAPID ? R.string.deck_macro_rapid_hint : macro.mode == Macro.COMBO ? R.string.deck_macro_combo_hint : R.string.deck_macro_hold_hint);
+        hint.setText(macro.mode == Macro.WHILE ? R.string.deck_macro_while_hint : macro.mode == Macro.RAPID ? R.string.deck_macro_rapid_hint : macro.mode == Macro.COMBO ? R.string.deck_macro_combo_hint : R.string.deck_macro_hold_hint);
         if (macro.mode == Macro.RAPID) {
             String[] names = new String[Macro.RATES.length];
             for (int i = 0; i < names.length; i++) names[i] = context.getString(R.string.deck_macro_per_second, Macro.RATES[i]);

@@ -535,6 +535,12 @@ public class InputControlsView extends View {
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_POINTER_UP:
                 case MotionEvent.ACTION_CANCEL: {
+                    // The system took the touch away, and with it every finger.
+                    if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                        for (int i = 0; i < event.getPointerCount(); i++) {
+                            for (ControlElement element : macros) element.handleTouchUp(event.getPointerId(i), event.getX(i), event.getY(i));
+                        }
+                    }
                     float x = event.getX(actionIndex);
                     float y = event.getY(actionIndex);
                     for (ControlElement element : macros) if (element.handleTouchUp(pointerId, x, y)) handled = true;

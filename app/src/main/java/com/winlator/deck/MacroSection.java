@@ -64,6 +64,7 @@ public abstract class MacroSection {
 
     static String describe(Context context, Macro macro) {
         if (macro.mode == Macro.RAPID) return context.getString(R.string.deck_macro_rapid)+" "+keys(macro, "+");
+        if (macro.mode == Macro.WHILE) return context.getString(R.string.deck_macro_while)+" "+keys(macro, "+");
         if (macro.mode == Macro.HOLD) return context.getString(R.string.deck_macro_hold)+" "+keys(macro, "+");
         if (!macro.recorded.isEmpty()) return summary(context, macro);
         return context.getString(R.string.deck_macro_combo)+" "+keys(macro, " ");
@@ -97,6 +98,7 @@ public abstract class MacroSection {
         boolean fresh = !macros.contains(macro);
         if (fresh) {
             macro.name = "M"+(macros.size() + 1);
+            macro.mode = Macro.WHILE;
             // Beside each other in the free upper part of the screen.
             macro.x = 0.32f + 0.09f * (macros.size() % 5);
             macro.y = 0.26f + 0.17f * (macros.size() / 5 % 2);

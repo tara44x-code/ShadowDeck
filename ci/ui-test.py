@@ -333,7 +333,7 @@ pad = lambda: (sh('shell', 'input', 'gamepad', 'keyevent', '96'), time.sleep(1))
 pad(); shot('pad1-hidden'); assert not find('Quick menu'), 'the gamepad did not hide the button'
 sh('shell', 'input', 'tap', '800', '300'); time.sleep(1); shot('pad2-back'); assert find('Quick menu'), 'the finger did not bring it back'
 sh('shell', 'input', 'tap', '800', '300'); pad(); assert find('Quick menu'), 'it must stay for a moment after a touch'; time.sleep(4); pad(); assert not find('Quick menu'), 'not hidden again'
-sh('shell', 'input', 'tap', '800', '300'); time.sleep(1); tap('Quick menu'); wait('Trainer'); pad(); time.sleep(4); pad(); assert find('Trainer'), 'the open panel went away'
+sh('shell', 'input', 'tap', '800', '300'); time.sleep(1); tap('Quick menu'); wait('Measure for one minute'); pad(); time.sleep(4); pad(); assert find('Measure for one minute'), 'the open panel went away'
 # No HDR here: the reason instead of a switch.
 panel_to('HDR'); wait('HDR needs Android 15 or newer.'); shot('hdr1-none')
 # The change of the surface, as if there were such a screen. The pictures have to survive it.
@@ -342,7 +342,7 @@ def screen(name): shot(name); return Image.open(f'shots/{name}.png').convert('RG
 def hdr_log(): return sh('shell', 'logcat -d -s ShadowDeck', check=False).decode().count('HDR: on')
 sh('shell', 'am', 'force-stop', PKG); sh('logcat', '-c'); overlay('hdr2', ' --ez hdr_test true'); before = screen('hdr3-before'); assert hdr_log() == 0, 'on without being asked'
 def switch(label):
-    tap('Quick menu'); wait('Trainer'); panel_to('HDR'); sh('shell', 'input', 'swipe', '300', '600', '300', '450', '700'); time.sleep(1)
+    tap('Quick menu'); wait('Measure for one minute'); panel_to('HDR'); sh('shell', 'input', 'swipe', '300', '600', '300', '450', '700'); time.sleep(1)
     b = [n for n in nodes() if n[0] == label][-1][2] if label == 'On' else None
     if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2))
     else:
@@ -362,7 +362,7 @@ sh('shell', 'am', 'force-stop', PKG); sh('shell', f"sed -i '/^hdr=/d' {DESK}")
 sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('Games: 1'); time.sleep(2)
 
 overlay('30')
-tap('Quick menu'); wait('Trainer'); shot('31-quick-top'); no_crash('quick menu')
+tap('Quick menu'); wait('Measure for one minute'); shot('31-quick-top'); no_crash('quick menu')
 tap('45'); time.sleep(1)
 panel_to('Strong'); tap('Strong'); shot('32-quick-sharpen'); no_crash('sharpen')
 panel_to('Shadow plasma'); tap('Shadow plasma'); tap('Quick menu'); time.sleep(3); shot('skin-game-shadow'); no_crash('skins')
@@ -548,7 +548,7 @@ menu('المظهر'); time.sleep(4); shot('71-arabic-appearance'); menu('نسخ 
 menu('الإعدادات'); scroll_to('اختيار Lossless.dll'); shot('fg21-arabic'); menu('حزم الألعاب'); time.sleep(2); shot('25-arabic-runtimes'); no_crash('arabic runtimes')
 sh('shell', 'input', 'keyevent', 'BACK'); time.sleep(2)
 
-sh('shell', 'am', 'force-stop', PKG); time.sleep(1); overlay('26a'); tap('القائمة السريعة'); wait('الترينر'); shot('26b-arabic-quick'); no_crash('arabic quick')
+sh('shell', 'am', 'force-stop', PKG); time.sleep(1); overlay('26a'); tap('القائمة السريعة'); wait('قياس دقيقة واحدة'); shot('26b-arabic-quick'); no_crash('arabic quick')
 sh('shell', 'am', 'force-stop', PKG); sh('shell', 'am', 'start', '-n', PKG + '/com.winlator.MainActivity'); wait('إضافة لعبة')
 
 # Launch: ARM Linux binaries cannot run under this x86 emulator, so only the Android side is checked here.

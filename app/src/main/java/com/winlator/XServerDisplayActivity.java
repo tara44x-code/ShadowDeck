@@ -1184,7 +1184,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     public boolean dispatchTouchEvent(MotionEvent event) {
         boolean handled = super.dispatchTouchEvent(event);
         // Afterwards, so that this touch cannot press a button nobody has seen yet.
-        if (quickPanel != null && event.getActionMasked() == MotionEvent.ACTION_DOWN && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) quickPanel.onScreenTouched();
+        if (quickPanel != null && event.getActionMasked() == MotionEvent.ACTION_DOWN && event.getToolType(0) != MotionEvent.TOOL_TYPE_MOUSE) quickPanel.onScreenTouched();
         return handled;
     }
 

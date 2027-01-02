@@ -80,24 +80,24 @@ int main(int argc, char** argv) {
     for (int round = 0; round < 4; round++) {
         use(screen); double start = now(); text[0] = 0;
         CHECK(fg_resize(fg, W, H, text, sizeof(text)), "pictures: %s", text); fg_describe(fg, text, sizeof(text)); printf("ready after %.0f ms: %s\n", now() - start, text);
-        AHardwareBuffer *a, *b; GLuint window = picture(HAL_PIXEL_FORMAT_BGRA_8888, &b); use(game); GLuint pixmap = picture(HAL_PIXEL_FORMAT_BGRA_8888, &a);
+        AHardwareBuffer *a; GLuint window = 0; int back = 0; use(game); GLuint pixmap = picture(HAL_PIXEL_FORMAT_BGRA_8888, &a);
         double longest = 0;
         /* OpenGL alone first: game to shared picture to window. */
-        if (1) { use(game); draw(pixmap, 0); int fd = fg_take(fg, pixmap, 0); CHECK(fd != -2 && fg_wait(fd, 1000), "take"); printf("game %06x, shared %06x", seen(pixmap, W / 2, H / 2), seen(fg->textures[0], W / 2, H / 2));
-            use(screen); printf(", shared from the other side %06x", seen(fg->textures[0], W / 2, H / 2)); fd = fg_show(fg, 0, window); fg_wait(fd, 1000); printf(", window %06x\n", seen(window, W / 2, H / 2)); }
+        if (1) { use(game); draw(pixmap, 0); int fd = fg_take(fg, pixmap, 0); CHECK(fd >= -1 && fg_wait(fd, 1000), "take"); printf("game %06x, shared %06x", seen(pixmap, W / 2, H / 2), seen(fg->textures[0], W / 2, H / 2));
+            use(screen); printf(", shared from the other side %06x", seen(fg->textures[0], W / 2, H / 2)); fd = fg_show(fg, 0, back); window = fg_texture(fg, FG_IMAGE_WINDOW0 + back); fg_wait(fd, 1000); printf(", window %06x\n", seen(window, W / 2, H / 2)); }
         for (int i = 0; i < 24; i++) {
-            use(game); draw(pixmap, i); int taken = fg_take(fg, pixmap, i); CHECK(taken != -2, "the game's picture cannot be read");
+            use(game); draw(pixmap, i); int taken = fg_take(fg, pixmap, i); CHECK(taken >= -1, "the game's picture cannot be read");
             CHECK(fg_wait(taken, 1000), "copy"); taken = -1; carry(fg_image(fg, i & 1));
             use(screen); start = now(); int ready, done; text[0] = 0;
             CHECK(fg_generate(fg, taken, i >= 2, &ready, &done, text, sizeof(text)), "frame %d: %s", i, text);
             if (i < 2 + !round) { fg->wait(fg->context, 1000000000ull); printf("frame %d after the engine: shared %06x %06x, generated %06x\n", i, seen(fg->textures[0], W / 2, H / 2), seen(fg->textures[1], W / 2, H / 2), seen(fg->textures[2], W / 2, H / 2)); }
             if (i >= 2) {
                 CHECK(fg_wait(ready, 5000), "frame %d never got ready", i); if (now() - start > longest) longest = now() - start;
-                int shown = fg_show(fg, FG_IMAGE_GENERATED, window); CHECK(shown != -2 && fg_wait(shown, 1000), "the generated frame cannot be shown");
+                int shown = fg_show(fg, FG_IMAGE_GENERATED, back ^= 1); window = fg_texture(fg, FG_IMAGE_WINDOW0 + back); CHECK(shown >= -1 && fg_wait(shown, 1000), "the generated frame cannot be shown");
                 int middle = seen(window, W / 2, H / 2), corner = seen(window, 20, 20), other = seen(window, 20, H - 20);
                 CHECK(near(middle, 0x800080) && near(corner, 0x00ff00) && near(other, 0x800080), "generated frame %d is %06x %06x %06x", i, middle, corner, other);
             }
-            int shown = fg_show(fg, i & 1, window); CHECK(shown != -2 && fg_wait(shown, 1000), "the real frame cannot be shown");
+            int shown = fg_show(fg, i & 1, back ^= 1); window = fg_texture(fg, FG_IMAGE_WINDOW0 + back); CHECK(shown >= -1 && fg_wait(shown, 1000), "the real frame cannot be shown");
             int middle = seen(window, W / 2, H / 2), corner = seen(window, 20, 20);
             CHECK(near(middle, i % 2 ? 0x0000ff : 0xff0000) && near(corner, 0x00ff00), "real frame %d is %06x %06x", i, middle, corner);
             CHECK(fg_wait(done, 5000), "the engine holds on to frame %d", i);

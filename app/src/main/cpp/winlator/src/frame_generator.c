@@ -96,12 +96,17 @@ static bool preparePainter(Painter* painter) {
     return true;
 }
 
-static bool paint(Painter* painter, GLuint from, GLuint to, int width, int height) {
-    if (!preparePainter(painter)) return false;
+/* Returns 0, or what went wrong: the state of the framebuffer, an error of OpenGL, or 1 when there is no context. */
+static int paint(Painter* painter, GLuint from, GLuint to, int width, int height) {
+    if (!preparePainter(painter)) return 1;
     while (glGetError() != GL_NO_ERROR) {}
     glBindFramebuffer(GL_FRAMEBUFFER, painter->framebuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, to, 0);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) return false;
+    GLenum problem = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (problem != GL_FRAMEBUFFER_COMPLETE) {
+        glGetError();
+        return problem ? (int)problem : 1;
+    }
     glViewport(0, 0, width, height);
     glDisable(GL_BLEND);
     glDisable(GL_SCISSOR_TEST);
@@ -113,7 +118,7 @@ static bool paint(Painter* painter, GLuint from, GLuint to, int width, int heigh
     glBindTexture(GL_TEXTURE_2D, 0);
     /* Lets go of the picture, as its owner may free it any time. */
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
-    return glGetError() == GL_NO_ERROR;
+    return (int)glGetError();
 }
 
 /* --- waiting between the two graphics interfaces ---------------------------------------------------------------- */
@@ -255,6 +260,11 @@ static const char* createImage(FrameGenerator* fg, int index, int width, int hei
     while (glGetError() != GL_NO_ERROR) {}
     glGenTextures(1, &fg->textures[index]);
     glBindTexture(GL_TEXTURE_2D, fg->textures[index]);
+    /* For the app's renderer, which puts the window's picture on the screen in any size. */
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, fg->images[index]);
     glBindTexture(GL_TEXTURE_2D, 0);
     return glGetError() == GL_NO_ERROR ? NULL : "OpenGL cannot use the shared pictures";
@@ -292,8 +302,8 @@ bool fg_resize(FrameGenerator* fg, int width, int height, char* error, int error
 }
 
 int fg_take(FrameGenerator* fg, unsigned int texture, int slot) {
-    if (!paint(&fg->taker, texture, fg->textures[slot & 1], fg->width, fg->height)) return -2;
-    return finishLater();
+    int problem = paint(&fg->taker, texture, fg->textures[slot & 1], fg->width, fg->height);
+    return problem ? -1 - problem : finishLater();
 }
 
 bool fg_generate(FrameGenerator* fg, int taken, bool make, int* ready, int* done, char* error, int errorSize) {
@@ -311,9 +321,13 @@ bool fg_generate(FrameGenerator* fg, int taken, bool make, int* ready, int* done
     return true;
 }
 
-int fg_show(FrameGenerator* fg, int image, unsigned int texture) {
-    if (!paint(&fg->shower, fg->textures[image], texture, fg->width, fg->height)) return -2;
-    return finishLater();
+int fg_show(FrameGenerator* fg, int image, int window) {
+    int problem = paint(&fg->shower, fg->textures[image], fg->textures[FG_IMAGE_WINDOW0 + (window & 1)], fg->width, fg->height);
+    return problem ? -1 - problem : finishLater();
+}
+
+unsigned int fg_texture(FrameGenerator* fg, int image) {
+    return fg->textures[image];
 }
 
 AHardwareBuffer* fg_image(FrameGenerator* fg, int image) {
@@ -386,8 +400,13 @@ Java_com_winlator_deck_FrameGenerator_generate(JNIEnv* env, jclass cls, jlong fg
 }
 
 JNIEXPORT jint JNICALL
-Java_com_winlator_deck_FrameGenerator_show(JNIEnv* env, jclass cls, jlong fg, jint image, jint texture) {
-    return fg_show((FrameGenerator*)fg, image, texture);
+Java_com_winlator_deck_FrameGenerator_show(JNIEnv* env, jclass cls, jlong fg, jint image, jint window) {
+    return fg_show((FrameGenerator*)fg, image, window);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_winlator_deck_FrameGenerator_texture(JNIEnv* env, jclass cls, jlong fg, jint image) {
+    return (jint)fg_texture((FrameGenerator*)fg, image);
 }
 
 JNIEXPORT jboolean JNICALL

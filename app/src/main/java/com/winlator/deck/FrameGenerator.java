@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 public class FrameGenerator {
     public static final int WAITING = 0, PREPARING = 1, WORKING = 2, FAILED = 3, STOPPED = 4;
     public static final int MODEL_LSFG3 = 0, MODEL_LSFG4 = 2;
-    private static final int GENERATED = 2, SMALLEST = 200, LONGEST_WAIT = 60, MOST_ERRORS = 3;
+    private static final int GENERATED = 2, WINDOW = 3, SMALLEST = 200, LONGEST_WAIT = 60, MOST_ERRORS = 3;
     private static final long SECOND = 1000000000L;
     private final XServer xServer;
     private final String library, dll;
@@ -48,6 +48,26 @@ public class FrameGenerator {
     /** The latest real frame. Written and compared under the picture's lock, so that an older one never lands on top. */
     private volatile long newest;
     private volatile int readyWidth, readyHeight, askedWidth, askedHeight;
+
+    // Changed with the locks of the X server only. The window shows one of the engine's pictures while the next is drawn.
+    private int back;
+    private Drawable borrowed;
+    private Texture original;
+
+    /** A picture that belongs to the engine. Whoever else holds it can show it and no more. */
+    private static class Picture extends Texture {
+        Picture(Drawable owner, int id) {
+            super(owner);
+            textureId = id;
+            needsUpdate = false;
+        }
+
+        @Override
+        public void updateFromDrawable() {}
+
+        @Override
+        public void destroy() {}
+    }
 
     public FrameGenerator(XServer xServer, String library, String dll, int model, Runnable onBegin) {
         this.xServer = xServer;
@@ -100,6 +120,13 @@ public class FrameGenerator {
      * @return false when the frame is to be shown the usual way
      */
     public boolean present(Window window, Drawable content, Texture frame) {
+        if (take(window, content, frame)) return true;
+        // The usual way draws into the window's own picture, so that has to be back.
+        if (content == borrowed) giveBack();
+        return false;
+    }
+
+    private boolean take(Window window, Drawable content, Texture frame) {
         if (state >= FAILED || !(frame instanceof GPUImage) || Math.min(content.width, content.height) < SMALLEST) return false;
         long now = System.nanoTime();
         if (window != this.window) {
@@ -123,10 +150,9 @@ public class FrameGenerator {
         }
 
         if (!frame.isAllocated()) frame.allocateTexture(content.width, content.height, null);
-        GPUImage.createOrObtain(xServer, content, false, true);
         int taken = take(pointer, frame.getTextureId(), slot);
-        if (taken == -2) {
-            fail("The game's picture cannot be read");
+        if (taken < -1) {
+            fail("The game's picture cannot be read ("+describe(taken)+")");
             return false;
         }
         pacer.arrived(now);
@@ -145,6 +171,8 @@ public class FrameGenerator {
         askedWidth = width;
         askedHeight = height;
         readyWidth = readyHeight = 0;
+        // The pictures are about to be replaced.
+        giveBack();
         screen.execute(() -> {
             if (state >= FAILED || askedWidth != width || askedHeight != height) return;
             state = PREPARING;
@@ -216,22 +244,31 @@ public class FrameGenerator {
         Drawable content;
         // Only the handing over happens under the locks. The game's requests need them too and must not wait for the chip.
         try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
-            content = window.getContent();
-            if (xServer.windowManager.getWindow(window.id) != window || content.width != readyWidth || content.height != readyHeight) return false;
-            synchronized (content.renderLock) {
-                if (number != newest || pointer == 0) return false;
-                GPUImage target = GPUImage.createOrObtain(xServer, content, false, true);
-                if (!target.isAllocated()) target.allocateTexture(content.width, content.height, null);
-                drawn = show(pointer, image, target.getTextureId());
-            }
+            content = contentFor(window, number);
+            if (content == null) return false;
+            drawn = show(pointer, image, back);
         }
-        if (drawn == -2) {
-            fail("The window's picture cannot be drawn to");
+        if (drawn < -1) {
+            fail("The picture for the window cannot be drawn ("+describe(drawn)+")");
             return false;
         }
         waitFor(drawn, LONGEST_WAIT);
+        try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
+            if (contentFor(window, number) != content) return false;
+            synchronized (content.renderLock) {
+                borrow(content, new Picture(content, texture(pointer, WINDOW + back)));
+            }
+            back ^= 1;
+        }
         content.forceUpdate();
         return true;
+    }
+
+    /** @return null when the next real frame has overtaken this one, or the window has gone or changed */
+    private Drawable contentFor(Window window, long number) {
+        if (number != newest || pointer == 0 || xServer.windowManager.getWindow(window.id) != window) return null;
+        Drawable content = window.getContent();
+        return content.width == readyWidth && content.height == readyHeight ? content : null;
     }
 
     /** Has to happen before the app exits: the engine would otherwise be taken down after the graphics driver, and crash. */
@@ -244,6 +281,7 @@ public class FrameGenerator {
             try (XLock lock = xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
                 engine = pointer;
                 pointer = 0;
+                giveBack();
             }
             if (engine != 0) destroy(engine);
         });
@@ -252,6 +290,27 @@ public class FrameGenerator {
             screen.awaitTermination(3, TimeUnit.SECONDS);
         }
         catch (InterruptedException e) {}
+    }
+
+    private void borrow(Drawable content, Texture picture) {
+        if (content != borrowed) {
+            giveBack();
+            borrowed = content;
+            original = content.getTexture();
+        }
+        content.setTexture(picture);
+    }
+
+    private void giveBack() {
+        if (borrowed == null) return;
+        if (xServer.drawableManager.getDrawable(borrowed.id) == borrowed) borrowed.setTexture(original);
+        else xServer.getRenderer().xServerView.queueEvent(original::destroy);
+        borrowed = null;
+        original = null;
+    }
+
+    private static String describe(int problem) {
+        return String.format("0x%x", -1 - problem);
     }
 
     /** From here on every frame goes the usual way. */
@@ -272,7 +331,9 @@ public class FrameGenerator {
 
     private static native boolean generate(long pointer, int taken, boolean make, int[] files, String[] result);
 
-    private static native int show(long pointer, int image, int texture);
+    private static native int show(long pointer, int image, int window);
+
+    private static native int texture(long pointer, int image);
 
     private static native boolean waitFor(int fd, int milliseconds);
 }

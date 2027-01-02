@@ -42,7 +42,7 @@ public class FrameGenWatch implements Runnable {
         else if (now == FrameGenerator.FAILED && !told) {
             told = true;
             String reason = state.reason();
-            write("Frame generation is off, the game runs without it: "+reason);
+            write("Frame generation is off, the game runs without it: "+reason+" | "+state.engine());
             FrameGen.endTrial(shortcut);
             FrameGen.note(shortcut, reason);
             AppUtils.showToast(context, context.getString(R.string.deck_framegen_failed, reason));

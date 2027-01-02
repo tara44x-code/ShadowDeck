@@ -199,11 +199,11 @@ public class PresentExtension extends Extension implements WindowManager.OnWindo
             if (pixmap != null) {
                 Texture srcTexture = pixmap.drawable.getTexture();
                 if (srcTexture instanceof GPUImage) {
-                    GPUImage.createOrObtain(xServer, content, false, true);
                     if (eglContextPtr == 0) createCopyEGLContext(client);
                     // Takes its own copy, and shows it after the generated frame that belongs before it.
                     FrameGenerator generator = xServer.frameGenerator;
                     if (generator == null || !generator.present(window, content, srcTexture)) {
+                        GPUImage.createOrObtain(xServer, content, false, true);
                         content.getTexture().copyFromSource(srcTexture);
                         content.forceUpdate();
                     }
